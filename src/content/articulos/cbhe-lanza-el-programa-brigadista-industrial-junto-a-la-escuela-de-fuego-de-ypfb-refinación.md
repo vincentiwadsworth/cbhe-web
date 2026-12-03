@@ -24,7 +24,13 @@ La capacitación estuvo a cargo de un equipo instructor de YPFB Refinación, con
 
 ##### Una alianza para elevar los estándares de seguridad
 
-Este programa refleja lo que busca la CBHE: unir las capacidades del sector para elevar los estándares de seguridad y formar talento local. El siguiente paso es extenderlo a más operadoras, empresas de servicio y contratistas. Las empresas interesadas pueden comunicarse con la Unidad de Capacitación de la CBHE al correo capacitacion@cbhe.org.bo o al Whatsapp 79891193.
+Este programa refleja lo que busca la CBHE: unir las capacidades del sector para elevar los estándares de seguridad y formar talento local.
+
+Los incendios se han vuelto un problema real y recurrente en el país. Han afectado a grandes mercados y centros de abasto, a plantas industriales y laboratorios, y cada temporada seca llegan los incendios forestales al oriente boliviano. La prevención y la capacidad de primera respuesta ya no son opcionales. Además, la apertura de la importación privada de diésel y gasolina suma nuevos actores al manejo, almacenaje y transporte de combustibles, y estos necesitan personal entrenado desde el primer día.
+
+Por eso, el programa de Brigadista Industrial está abierto a operadoras, empresas de servicio y contratistas del sector. También se dirige a importadores y distribuidores de combustibles, gobiernos municipales e instituciones públicas, y a industrias de otros rubros (agroindustria, manufactura, química, comercio y logística) que manejan fuego o materiales inflamables o que deben estar preparadas ante una emergencia,
+
+Las organizaciones interesadas pueden comunicarse con el Centro de Formación y Capacitación de la CBHE al correo capacitacion@cbhe.org.bo o al WhatsApp 79891193.
 
 La CBHE agradece a YPFB Refinación y a Repsol Bolivia por su compromiso con la seguridad y con la formación continua del personal técnico del sector.
 
