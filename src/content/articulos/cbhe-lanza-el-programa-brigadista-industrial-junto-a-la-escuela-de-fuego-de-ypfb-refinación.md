@@ -5,7 +5,7 @@ excerpt: 'CAPACITACIÓN. Repsol Bolivia fue la primera empresa en sumarse: dos e
 date: 03 Dec 2026
 image: /images/Entrenamiento de bomberos con fuego y agua.png
 featured: false
-draft: true
+draft: false
 ---
 
 La Cámara Boliviana de Hidrocarburos y Energía (CBHE) lanzó su programa de formación Brigadista Industrial, desarrollado en alianza con la Escuela de Fuego de YPFB Refinación y orientado a fortalecer la capacidad de respuesta ante incendios en instalaciones industriales.
