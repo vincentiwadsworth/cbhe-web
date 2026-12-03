@@ -29,3 +29,6 @@ Este programa refleja lo que busca la CBHE: unir las capacidades del sector para
 La CBHE agradece a YPFB Refinación y a Repsol Bolivia por su compromiso con la seguridad y con la formación continua del personal técnico del sector.
 
 ![Participantes del Curso de Control de Incendios – Formación de Brigadistas, organizado por la CBHE.](/images/Foto%20del%20grupo.jpeg "Participantes del Curso de Control de Incendios – Formación de Brigadistas, organizado por la CBHE.")
+
+
+![Participantes del Curso de Control de Incendios – Formación de Brigadistas, organizado por la CBHE.](/images/IMG_20261130_090942.jpg "Participantes del Curso de Control de Incendios – Formación de Brigadistas, organizado por la CBHE.")
