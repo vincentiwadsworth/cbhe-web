@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04T22:52:56.392781+00:00",
+  "updated": "2026-12-05T03:14:51.230939+00:00",
   "usd_bob": {
     "official": 12.07
   },
@@ -10,7 +10,7 @@
       "label": "WTI Crudo"
     },
     "BRENT": {
-      "price": 91.44,
+      "price": 91.63,
       "unit": "USD/barril",
       "label": "Brent Crudo"
     },
@@ -20,7 +20,7 @@
       "label": "Henry Hub"
     },
     "TTF": {
-      "price": 80.88,
+      "price": 80.203,
       "unit": "EUR/MWh",
       "label": "TTF Gas Europeo"
     }
