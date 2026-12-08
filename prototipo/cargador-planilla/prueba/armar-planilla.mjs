@@ -1,12 +1,11 @@
 import * as XLSX from "xlsx";
 import { serialDesdeFecha } from "../lib/fechas.mjs";
 
-// Un libro con las dos hojas del contrato. Una fila inválida en cada una: fecha imposible en Capacitaciones y empresa vacía en Sellos.
+// Un libro con las dos hojas del contrato. Capacitaciones trae una fila que ya está en la base (mismo nombre con mayúsculas, acentos y espacios distintos) y Sellos una fila sin empresa. La fila válida de Capacitaciones es la que se cae con la falla forzada y se recupera con el reintento.
 const capacitaciones = [
   ["cursante_nombre", "nombre_capacitacion", "fecha_emision", "fecha_expiracion"],
-  ["PROTOTIPO PRUEBA 001", "Uso de extintores", serialDesdeFecha(new Date(2026, 2, 15)), serialDesdeFecha(new Date(2028, 2, 15))],
+  ["Prototípo   Prueba 000", "Uso de extintores", serialDesdeFecha(new Date(2026, 2, 15)), null],
   ["PROTOTIPO PRUEBA 002", "Primeros auxilios", "15/04/2026", null],
-  ["PROTOTIPO PRUEBA 003", "Trabajo en alturas", "2026-02-30", null],
 ];
 
 const sellos = [

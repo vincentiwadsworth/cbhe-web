@@ -1,6 +1,6 @@
 # Prototipo: cargador de planillas
 
-Herramienta local descartable para cargar certificados desde un .xlsx de dos hojas. Lee las dos hojas en una sola subida, valida cada una, muestra la revisión antes de escribir, inserta en Supabase y muestra el código y el QR de cada certificado.
+Herramienta local descartable para cargar certificados desde un .xlsx de dos hojas. Lee las dos hojas en una sola subida, valida cada una, marca lo que ya está cargado, muestra la revisión antes de escribir, inserta en Supabase y muestra el código y el QR de cada certificado.
 
 No es la herramienta final.
 
@@ -27,15 +27,20 @@ La página entrega la plantilla en **Plantilla .xlsx**: un libro con las dos hoj
 
 Del `.env` del repo: `VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `PUBLIC_VERIFICATION_URL`.
 
-Nombres de tabla, con sus valores por defecto: `TABLA_CAPACITACION` (`capacitacion`) y `TABLA_SELLO` (`sello`). Sirven para apuntar a tablas de prueba sin tocar código.
+Nombres de tabla, con sus valores por defecto: `TABLA_CAPACITACION` (`capacitacion`) y `TABLA_SELLO` (`sello`).
+
+`PROTOTIPO_FALLA_ESCRITURA=<n>` hace fallar los próximos n INSERT con un error textual. Existe para probar el corte de una hoja sin tocar la otra.
 
 ## Reglas
 
-- Cada hoja se valida y se escribe en su tabla.
-- Hoja vacía: no se escribe.
-- Fila con un problema: no se escribe, el resto de la hoja sí.
-- Fila repetida dentro del archivo: la segunda no se escribe.
-- Un POST por fila: una fila rechazada por la base no tumba el resto.
+- Antes de escribir, cada hoja consulta su tabla y marca `ya cargado · <código>` la fila que ya está. La comparación es por nombre + motivo + fecha de emisión (empresa + tipo + fecha en Sellos), sin mayúsculas, acentos ni espacios de más.
+- Las filas ya cargadas no se escriben. El interruptor **Incluir duplicados** las escribe igual; arranca apagado.
+- Cada hoja se escribe y se informa por separado: `Capacitaciones · 3 escritas`, `Sellos · 0 escritas · error: …`.
+- Si una hoja falla, la otra queda escrita. El botón de reintento aparece solo en la hoja que no se escribió y escribe únicamente esas filas.
+- Cada fila queda en uno de cuatro estados: escrita, duplicada, con error o inválida.
+- Fila con un problema: no se escribe; el resto de la hoja sí.
+- Fila repetida dentro del archivo: la segunda queda duplicada.
+- Un POST por fila.
 - Después de escribir consulta `codigo` y `qr_url` cada 2 s durante 30 s.
 
 ## Prueba
@@ -46,11 +51,11 @@ node prueba/correr-ui.mjs prueba/planilla-prueba.xlsx     # requiere PUPPETEER_D
 node prueba/limpiar.mjs CBHE-C-xxxx CBHE-S-yyyy
 ```
 
-`correr-ui.mjs` sube la planilla a la página real y deja dos capturas en `prueba/capturas/`.
+El libro de prueba espera una fila `PROTOTIPO PRUEBA 000` ya cargada en `capacitacion`: la hoja trae la misma fila con otras mayúsculas, un acento y espacios de más.
 
 ## Lo que no hace
 
 - No corrige filas ni permite editarlas antes de escribir.
 - No borra certificados ni deshace una carga desde la página.
-- No deduplica contra la base: dos cargas del mismo archivo emiten dos veces.
 - No guarda historial de cargas.
+- La consulta de duplicados trae hasta 1000 filas por tabla.

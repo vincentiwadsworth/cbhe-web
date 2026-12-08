@@ -47,6 +47,16 @@ export async function insertarFila(entorno, tabla, fila) {
   return Array.isArray(datos) ? datos[0] : datos;
 }
 
+export async function filasExistentes(entorno, tabla, campos) {
+  if (!tablasPermitidas().has(tabla)) throw new Error("Tabla no configurada: " + tabla);
+  const consulta = "?select=codigo," + campos.join(",") + "&limit=1000";
+  const respuesta = await fetch(entorno.url + "/rest/v1/" + tabla + consulta, { headers: cabeceras(entorno.clave) });
+  const texto = await respuesta.text();
+  if (!respuesta.ok) throw new Error("HTTP " + respuesta.status + " · " + texto);
+  const datos = JSON.parse(texto);
+  return Array.isArray(datos) ? datos : [];
+}
+
 export async function estadoFilas(entorno, tabla, ids) {
   if (!tablasPermitidas().has(tabla)) throw new Error("Tabla no configurada: " + tabla);
   const limpios = ids.filter((id) => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id));

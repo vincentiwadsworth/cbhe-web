@@ -23,63 +23,71 @@ const pagina = await navegador.newPage();
 await pagina.setViewport({ width: 1100, height: 900 });
 await pagina.goto(URL_BASE, { waitUntil: "networkidle0" });
 
-console.log("Salud: " + (await pagina.$eval("#salud", (n) => n.textContent)));
-const entrada = await pagina.$("#archivo");
-await entrada.uploadFile(PLANILLA);
-await pagina.waitForSelector("#validacion:not([hidden])", { timeout: 20000 });
+const leerBloques = (selector, indiceEstado) =>
+  pagina.$$eval(
+    selector + " .hoja",
+    (bloques, indice) =>
+      bloques.map((bloque) => ({
+        titulo: bloque.querySelector("h3").textContent,
+        filas: [...bloque.querySelectorAll("tr")]
+          .slice(1)
+          .map((tr) => "fila " + tr.children[0].innerText + " · " + tr.children[indice].innerText.replace(/\n/g, " / ")),
+        boton: bloque.querySelector("button")?.textContent ?? null,
+      })),
+    indiceEstado,
+  );
 
+const imprimir = (titulo, bloques) => {
+  console.log(titulo + ":");
+  for (const bloque of bloques) {
+    console.log("  " + bloque.titulo);
+    for (const fila of bloque.filas) console.log("    " + fila);
+    if (bloque.boton) console.log("    [botón] " + bloque.boton);
+  }
+};
+
+console.log("Salud: " + (await pagina.$eval("#salud", (n) => n.textContent)));
+await (await pagina.$("#archivo")).uploadFile(PLANILLA);
+await pagina.waitForSelector("#validacion:not([hidden])", { timeout: 20000 });
 console.log("Resumen: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
-console.log("Hojas:");
-console.log(
-  await pagina.$$eval("#hojas .hoja", (bloques) =>
-    bloques
-      .map((bloque) => {
-        const titulo = bloque.querySelector("h3").textContent;
-        const filas = [...bloque.querySelectorAll("tr")].slice(1).map((tr) => {
-          const celdas = [...tr.children].map((celda) => celda.innerText.replace(/\n/g, " / "));
-          return "    " + celdas.join(" | ");
-        });
-        const extra = [...bloque.querySelectorAll(":scope > .aviso, :scope > .problema")].map((n) => "    " + n.innerText);
-        return "  " + titulo + "\n" + [...filas, ...extra].join("\n");
-      })
-      .join("\n"),
-  ),
-);
+imprimir("Revisión", await leerBloques("#hojas", 2));
 console.log("Botón: " + (await pagina.$eval("#escribir", (n) => n.textContent)));
 await pagina.screenshot({ path: join(CAPTURAS, "1-revision.png"), fullPage: true });
 
 await pagina.click("#escribir");
-await pagina.waitForFunction(() => /filas? escritas?/.test(document.getElementById("resumen-resultado").textContent), { timeout: 90000 });
+await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "1", { timeout: 20000 });
+await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 120000 });
+await pagina.waitForFunction(() => document.querySelector("#resultados-hojas button") !== null, { timeout: 20000 });
+console.log("Resultado: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
+imprimir("Resultado", await leerBloques("#resultados-hojas", 1));
+await pagina.screenshot({ path: join(CAPTURAS, "2-resultado.png"), fullPage: true });
+
+await pagina.click("#resultados-hojas button");
+await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "1", { timeout: 20000 });
+await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 120000 });
 await pagina.waitForFunction(
-  () => {
-    const imagenes = [...document.querySelectorAll("#resultados-hojas img")];
-    return imagenes.length > 0 && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
+  (selector) => {
+    const imagenes = [...document.querySelectorAll(selector)];
+    return imagenes.length === 2 && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
   },
   { timeout: 30000 },
+  "#resultados-hojas img",
 );
-console.log("Resultado: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
-console.log(
-  await pagina.$$eval("#resultados-hojas .hoja", (bloques) =>
-    bloques
-      .map((bloque) => {
-        const titulo = bloque.querySelector("h3").textContent;
-        const filas = [...bloque.querySelectorAll("tr")].slice(1).map((tr) => {
-          const celdas = [...tr.children].map((celda) => celda.innerText.replace(/\n/g, " ") || "(QR)");
-          return "    " + celdas.join(" | ");
-        });
-        return "  " + titulo + "\n" + filas.join("\n");
-      })
-      .join("\n"),
-  ),
-);
+console.log("Reintento: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
+imprimir("Después del reintento", await leerBloques("#resultados-hojas", 1));
 
-const resultados = await pagina.$eval("#crudo-resultado", (n) => JSON.parse(n.textContent));
-for (const fila of resultados) console.log("  " + fila.hoja + " fila " + fila.numero + " · " + fila.codigo + " · qr_url " + (fila.qr_url ?? "SIN QR"));
+const estados = await pagina.$eval("#crudo-resultado", (n) => JSON.parse(n.textContent));
+for (const hoja of estados) {
+  for (const fila of hoja.filas) {
+    console.log("  " + hoja.hoja + " fila " + fila.numero + " · " + fila.tipo + (fila.codigo ? " · " + fila.codigo : "") + (fila.mensaje ? " · " + fila.mensaje : ""));
+  }
+}
 
-await pagina.screenshot({ path: join(CAPTURAS, "2-resultado.png"), fullPage: true });
-console.log("Capturas: " + join(CAPTURAS, "1-revision.png") + " y " + join(CAPTURAS, "2-resultado.png"));
-console.log("CODIGOS=" + resultados.map((f) => f.codigo).join(","));
+await pagina.screenshot({ path: join(CAPTURAS, "3-reintento.png"), fullPage: true });
+console.log("Capturas: " + join(CAPTURAS, "1-revision.png") + ", " + join(CAPTURAS, "2-resultado.png") + ", " + join(CAPTURAS, "3-reintento.png"));
+console.log("CODIGOS=" + estados.flatMap((h) => h.filas.filter((f) => f.codigo).map((f) => f.codigo)).join(","));
 console.log("QR_PINTADOS=" + (await pagina.$$eval("#resultados-hojas img", (n) => n.length)));
 
 await navegador.close();
-if (resultados.length === 0 || resultados.some((f) => !f.qr_url)) process.exit(2);
+const escritas = estados.flatMap((h) => h.filas.filter((f) => f.tipo === "escrita"));
+if (escritas.length === 0 || escritas.some((f) => !f.qr_url)) process.exit(2);

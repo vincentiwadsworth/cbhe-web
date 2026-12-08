@@ -22,6 +22,8 @@ table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-bottom
 th, td { text-align: left; vertical-align: top; padding: .45rem .5rem; border-bottom: 1px solid #e3e9ee; }
 th { background: #eef2f5; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .ok { color: #1d6b3a; font-weight: 700; }
+.duplicada { color: #8a5a00; font-weight: 700; }
+.interruptor { display: flex; align-items: center; gap: .4rem; font-size: .85rem; }
 .mal-etiqueta { color: #b3261e; font-weight: 700; }
 .problema { color: #b3261e; font-size: .82rem; }
 button { font: inherit; padding: .55rem 1rem; border-radius: .35rem; border: 1px solid #14212b; background: #14212b; color: #fff; cursor: pointer; margin-top: .5rem; }

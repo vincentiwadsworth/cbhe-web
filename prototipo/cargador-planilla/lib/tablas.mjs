@@ -4,6 +4,7 @@ export const HOJAS = {
     etiqueta: "Capacitaciones",
     variableTabla: "TABLA_CAPACITACION",
     tablaPorDefecto: "capacitacion",
+    claveDuplicado: ["cursante_nombre", "nombre_capacitacion", "fecha_emision"],
     campos: [
       { nombre: "cursante_nombre", tipo: "texto", obligatorio: true, alias: ["cursante", "nombre_cursante", "nombre_del_cursante", "alumno"] },
       { nombre: "nombre_capacitacion", tipo: "texto", obligatorio: false, alias: ["capacitacion", "curso", "nombre_del_curso"] },
@@ -16,6 +17,8 @@ export const HOJAS = {
     etiqueta: "Sellos",
     variableTabla: "TABLA_SELLO",
     tablaPorDefecto: "sello",
+    claveDuplicado: ["empresa_nombre", "tipo_certificado", "fecha_emision"],
+    valoresPorDefecto: { tipo_certificado: "Sello CBHE" },
     campos: [
       { nombre: "empresa_nombre", tipo: "texto", obligatorio: true, alias: ["empresa", "nombre_empresa", "razon_social"] },
       { nombre: "tipo_certificado", tipo: "texto", obligatorio: false, alias: ["tipo", "tipo_de_certificado"] },

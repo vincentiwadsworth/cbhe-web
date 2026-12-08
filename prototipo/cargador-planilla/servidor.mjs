@@ -2,9 +2,10 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { marcarDuplicados } from "./lib/duplicados.mjs";
 import { crearPlantilla } from "./lib/plantilla.mjs";
 import { leerLibro } from "./lib/planilla.mjs";
-import { estadoFilas, insertarFila, leerEntorno } from "./lib/supabase.mjs";
+import { estadoFilas, filasExistentes, insertarFila, leerEntorno } from "./lib/supabase.mjs";
 import { HOJAS, tablaFisica } from "./lib/tablas.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -114,12 +115,30 @@ const servidor = createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/planilla") {
       const cuerpo = await leerCuerpo(req);
       if (cuerpo.length === 0) return responder(res, 400, { error: "Sin archivo." });
-      return responder(res, 200, leerLibro(cuerpo));
+      const libro = leerLibro(cuerpo);
+      if (libro.hojas && entorno.faltantes.length === 0) {
+        for (const hoja of libro.hojas) {
+          if (hoja.error) continue;
+          try {
+            const existentes = await filasExistentes(entorno, hoja.tabla, HOJAS[hoja.clave].claveDuplicado);
+            marcarDuplicados(hoja, existentes);
+          } catch (error) {
+            hoja.error = "Duplicados: " + (error instanceof Error ? error.message : String(error));
+          }
+        }
+      }
+      return responder(res, 200, libro);
     }
 
     if (req.method === "POST" && url.pathname === "/api/escribir") {
       if (entorno.faltantes.length > 0) return responder(res, 500, { error: "Faltan credenciales: " + entorno.faltantes.join(", ") });
       const { tabla, fila } = JSON.parse((await leerCuerpo(req)).toString("utf8") || "{}");
+      // Gancho de prueba: fuerza el próximo INSERT a fallar para ver el corte de una hoja sin tocar la otra.
+      const fallasForzadas = Number(process.env.PROTOTIPO_FALLA_ESCRITURA ?? 0);
+      if (fallasForzadas > 0) {
+        process.env.PROTOTIPO_FALLA_ESCRITURA = String(fallasForzadas - 1);
+        throw new Error("falla forzada de escritura (PROTOTIPO_FALLA_ESCRITURA)");
+      }
       const insertada = await insertarFila(entorno, tabla, fila);
       return responder(res, 200, { id: insertada.id, codigo: insertada.codigo, qr_url: insertada.qr_url ?? null });
     }

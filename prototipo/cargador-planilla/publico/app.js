@@ -1,4 +1,11 @@
-const estado = { libro: null, resultados: [], verificacion: null };
+const estado = {
+  libro: null,
+  incluirDuplicados: false,
+  escritura: new Map(),
+  erroresHoja: new Map(),
+  verificacion: null,
+  enCurso: false,
+};
 
 const $ = (id) => document.getElementById(id);
 const nodo = (etiqueta, texto, clase) => {
@@ -7,6 +14,17 @@ const nodo = (etiqueta, texto, clase) => {
   if (clase) elemento.className = clase;
   return elemento;
 };
+const cuantasFilas = (cantidad) => cantidad + (cantidad === 1 ? " fila" : " filas");
+const cuantasEscritas = (cantidad) => cantidad + (cantidad === 1 ? " escrita" : " escritas");
+const claveDeFila = (hoja, fila) => hoja.clave + ":" + fila.numero;
+
+function estadoDeFila(hoja, fila) {
+  const guardado = estado.escritura.get(claveDeFila(hoja, fila));
+  if (guardado) return guardado;
+  if (fila.problemas.length > 0) return { tipo: "invalida" };
+  if (fila.duplicado && !estado.incluirDuplicados) return { tipo: "duplicada", codigo: fila.duplicado.codigo };
+  return { tipo: "lista" };
+}
 
 async function salud() {
   try {
@@ -32,19 +50,32 @@ function mostrarMensaje(texto, esError) {
   $("mensaje").classList.toggle("mal", Boolean(esError));
 }
 
-const filas = (cantidad) => cantidad + (cantidad === 1 ? " fila" : " filas");
+function celdaDeEstado(hoja, fila) {
+  const celda = nodo("td");
+  const actual = estadoDeFila(hoja, fila);
+  if (actual.tipo === "invalida") {
+    for (const problema of fila.problemas) celda.append(nodo("div", problema, "problema"));
+  } else if (actual.tipo === "duplicada") {
+    celda.append(nodo("span", "ya cargado · " + actual.codigo, "duplicada"));
+  } else if (actual.tipo === "error") {
+    celda.append(nodo("span", "error · " + actual.mensaje, "mal-etiqueta"));
+  } else if (actual.tipo === "escrita") {
+    celda.append(nodo("span", "Escrito · " + actual.codigo, "ok"));
+  } else {
+    celda.append(nodo("span", "OK", "ok"));
+  }
+  return celda;
+}
 
 function bloqueDeHoja(hoja) {
   const bloque = nodo("div", undefined, "hoja");
-  bloque.append(nodo("h3", hoja.etiqueta + " · " + filas(hoja.filas.length)));
+  bloque.append(nodo("h3", hoja.etiqueta + " · " + cuantasFilas(hoja.filas.length)));
 
   if (hoja.error) {
     bloque.append(nodo("p", hoja.error, "problema"));
     return bloque;
   }
-
   for (const aviso of hoja.avisos) bloque.append(nodo("p", aviso, "aviso"));
-
   if (hoja.filas.length === 0) {
     bloque.append(nodo("p", "Sin filas", "aviso"));
     return bloque;
@@ -59,13 +90,7 @@ function bloqueDeHoja(hoja) {
     const tr = nodo("tr");
     tr.append(nodo("td", String(fila.numero)));
     tr.append(nodo("td", describirFila(fila.datos)));
-    const celda = nodo("td");
-    if (fila.problemas.length === 0) {
-      celda.append(nodo("span", "OK", "ok"));
-    } else {
-      for (const problema of fila.problemas) celda.append(nodo("div", problema, "problema"));
-    }
-    tr.append(celda);
+    tr.append(celdaDeEstado(hoja, fila));
     tabla.append(tr);
   }
 
@@ -73,16 +98,30 @@ function bloqueDeHoja(hoja) {
   return bloque;
 }
 
-function pintarValidacion(libro) {
+function pintarValidacion() {
+  const libro = estado.libro;
   const contenedor = $("hojas");
   contenedor.replaceChildren();
   for (const hoja of libro.hojas) contenedor.append(bloqueDeHoja(hoja));
 
-  const listas = libro.hojas.reduce((suma, hoja) => suma + hoja.validas, 0);
-  const conProblemas = libro.hojas.reduce((suma, hoja) => suma + hoja.conProblemas, 0);
-  $("resumen").textContent = listas + " filas listas" + (conProblemas > 0 ? " · " + conProblemas + " con problemas" : "");
+  let listas = 0;
+  let duplicadas = 0;
+  let invalidas = 0;
+  for (const hoja of libro.hojas) {
+    for (const fila of hoja.filas) {
+      const actual = estadoDeFila(hoja, fila);
+      if (actual.tipo === "lista") listas += 1;
+      else if (actual.tipo === "duplicada") duplicadas += 1;
+      else if (actual.tipo === "invalida") invalidas += 1;
+    }
+  }
+
+  $("resumen").textContent =
+    listas + " filas listas" +
+    (duplicadas > 0 ? " · " + duplicadas + (duplicadas === 1 ? " ya cargada" : " ya cargadas") : "") +
+    (invalidas > 0 ? " · " + invalidas + " con problemas" : "");
   $("crudo").textContent = JSON.stringify(libro, null, 2);
-  $("escribir").textContent = "Escribir " + listas + (listas === 1 ? " fila" : " filas");
+  $("escribir").textContent = "Escribir " + cuantasFilas(listas);
   $("escribir").disabled = listas === 0;
   $("validacion").hidden = false;
   $("resultado").hidden = true;
@@ -90,7 +129,8 @@ function pintarValidacion(libro) {
 
 async function cargarArchivo(archivo) {
   estado.libro = null;
-  estado.resultados = [];
+  estado.escritura = new Map();
+  estado.erroresHoja = new Map();
   mostrarMensaje("Leyendo " + archivo.name, false);
   try {
     const respuesta = await fetch("/api/planilla", {
@@ -105,96 +145,51 @@ async function cargarArchivo(archivo) {
       return;
     }
     estado.libro = libro;
+    estado.incluirDuplicados = false;
+    $("incluir").checked = false;
     $("mensaje").hidden = true;
-    pintarValidacion(libro);
+    pintarValidacion();
   } catch (error) {
     mostrarMensaje("Lectura: " + error.message, true);
   }
 }
 
+function filasEnEstado(hoja, tipo) {
+  return hoja.filas.filter((fila) => estadoDeFila(hoja, fila).tipo === tipo);
+}
+
 function bloqueDeResultado(hoja) {
   const bloque = nodo("div", undefined, "hoja");
-  bloque.append(nodo("h3", hoja.etiqueta + " · " + filas(hoja.validas)));
-  const tabla = nodo("table");
-  const encabezado = nodo("tr");
-  for (const titulo of ["Fila", "Resultado", "QR", "Verificación"]) encabezado.append(nodo("th", titulo));
-  tabla.append(encabezado);
-  bloque.append(tabla);
-  $("resultados-hojas").append(bloque);
-  return tabla;
-}
+  const escritas = filasEnEstado(hoja, "escrita").length;
+  const titulo = nodo("h3");
+  titulo.textContent = hoja.etiqueta + " · " + cuantasEscritas(escritas);
+  const errorHoja = estado.erroresHoja.get(hoja.clave);
+  if (errorHoja) titulo.textContent += " · error: " + errorHoja;
+  bloque.append(titulo);
 
-async function escribir() {
-  if (!estado.libro) return;
-  $("escribir").disabled = true;
-  $("resultado").hidden = false;
-  $("resultados-hojas").replaceChildren();
-  estado.resultados = [];
-
-  for (const hoja of estado.libro.hojas) {
-    const validas = hoja.filas.filter((fila) => fila.problemas.length === 0);
-    if (hoja.error || validas.length === 0) continue;
-    const tabla = bloqueDeResultado(hoja);
-
-    for (const fila of validas) {
-      const tr = nodo("tr");
-      const celdaResultado = nodo("td", "…");
-      const celdaQr = nodo("td", "");
-      const celdaVerificacion = nodo("td", "");
-      tr.append(nodo("td", String(fila.numero)), celdaResultado, celdaQr, celdaVerificacion);
-      tabla.append(tr);
-
-      try {
-        const respuesta = await fetch("/api/escribir", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tabla: hoja.tabla, fila: fila.datos }),
-        });
-        const insertada = await respuesta.json();
-        if (insertada.error) throw new Error(insertada.error);
-        celdaResultado.textContent = "Escrito · " + insertada.codigo;
-        estado.resultados.push({ hoja: hoja.etiqueta, tabla: hoja.tabla, numero: fila.numero, ...insertada, celdaQr, celdaVerificacion });
-        if (estado.verificacion) {
-          const enlace = document.createElement("a");
-          enlace.href = estado.verificacion.replace(/\/$/, "") + "/certificados/?c=" + encodeURIComponent(insertada.codigo);
-          enlace.target = "_blank";
-          enlace.rel = "noreferrer";
-          enlace.textContent = "Ver";
-          celdaVerificacion.append(enlace);
-        }
-      } catch (error) {
-        celdaResultado.textContent = "Error · " + error.message;
-        celdaResultado.className = "mal-etiqueta";
-        $("resumen-resultado").textContent = "Cortado en " + hoja.etiqueta + " fila " + fila.numero;
-        $("crudo-resultado").textContent = JSON.stringify(estado.resultados, null, 2);
-        return;
-      }
-    }
+  if (hoja.error) {
+    bloque.append(nodo("p", hoja.error, "problema"));
+    return bloque;
   }
 
-  $("resumen-resultado").textContent = estado.resultados.length + (estado.resultados.length === 1 ? " fila escrita" : " filas escritas");
-  $("crudo-resultado").textContent = JSON.stringify(estado.resultados, null, 2);
-  await esperarQr();
-}
+  const tabla = nodo("table");
+  const encabezado = nodo("tr");
+  for (const tituloColumna of ["Fila", "Resultado", "QR", "Verificación"]) encabezado.append(nodo("th", tituloColumna));
+  tabla.append(encabezado);
 
-async function esperarQr() {
-  if (estado.resultados.length === 0) return;
-  const tablas = [...new Set(estado.resultados.map((r) => r.tabla))];
+  let reintentables = 0;
+  for (const fila of hoja.filas) {
+    const actual = estadoDeFila(hoja, fila);
+    if (actual.tipo === "error") reintentables += 1;
+    const tr = nodo("tr");
+    tr.append(nodo("td", String(fila.numero)));
 
-  for (let intento = 0; intento < 15; intento++) {
-    await new Promise((resolver) => setTimeout(resolver, 2000));
-    for (const tabla of tablas) {
-      const pendientes = estado.resultados.filter((r) => r.tabla === tabla);
-      const respuesta = await fetch("/api/estado", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tabla, ids: pendientes.map((r) => r.id) }),
-      });
-      const { filas } = await respuesta.json();
-      for (const actual of filas ?? []) {
-        const resultado = pendientes.find((r) => r.id === actual.id);
-        if (!resultado || !actual.qr_url || resultado.qr_url) continue;
-        resultado.qr_url = actual.qr_url;
+    const celdaResultado = nodo("td");
+    const celdaQr = nodo("td");
+    const celdaVerificacion = nodo("td");
+    if (actual.tipo === "escrita") {
+      celdaResultado.append(nodo("span", "Escrito · " + actual.codigo, "ok"));
+      if (actual.qr_url) {
         const enlace = document.createElement("a");
         enlace.href = actual.qr_url;
         enlace.target = "_blank";
@@ -204,17 +199,158 @@ async function esperarQr() {
         imagen.alt = actual.codigo;
         imagen.width = 96;
         enlace.append(imagen);
-        resultado.celdaQr.replaceChildren(enlace);
+        celdaQr.append(enlace);
+      } else {
+        celdaQr.textContent = "…";
       }
+      if (estado.verificacion) {
+        const enlace = document.createElement("a");
+        enlace.href = estado.verificacion.replace(/\/$/, "") + "/certificados/?c=" + encodeURIComponent(actual.codigo);
+        enlace.target = "_blank";
+        enlace.rel = "noreferrer";
+        enlace.textContent = "Ver";
+        celdaVerificacion.append(enlace);
+      }
+    } else if (actual.tipo === "duplicada") {
+      celdaResultado.append(nodo("span", "ya cargado · " + actual.codigo, "duplicada"));
+    } else if (actual.tipo === "invalida") {
+      for (const problema of fila.problemas) celdaResultado.append(nodo("div", problema, "problema"));
+    } else if (actual.tipo === "error") {
+      celdaResultado.append(nodo("span", "error · " + actual.mensaje, "mal-etiqueta"));
+    } else {
+      celdaResultado.textContent = "pendiente";
     }
-    $("crudo-resultado").textContent = JSON.stringify(estado.resultados, null, 2);
-    if (estado.resultados.every((r) => r.qr_url)) {
-      $("escribir").disabled = false;
+
+    tr.append(celdaResultado, celdaQr, celdaVerificacion);
+    tabla.append(tr);
+  }
+
+  bloque.append(tabla);
+
+  if (reintentables > 0 && !estado.enCurso) {
+    const boton = nodo("button", "Reintentar " + hoja.etiqueta + " · " + cuantasFilas(reintentables));
+    boton.type = "button";
+    boton.addEventListener("click", () => reintentar(hoja));
+    bloque.append(boton);
+  }
+
+  return bloque;
+}
+
+function pintarResultado() {
+  const contenedor = $("resultados-hojas");
+  contenedor.replaceChildren();
+  for (const hoja of estado.libro.hojas) contenedor.append(bloqueDeResultado(hoja));
+
+  let escritas = 0;
+  let conError = 0;
+  for (const hoja of estado.libro.hojas) {
+    escritas += filasEnEstado(hoja, "escrita").length;
+    conError += filasEnEstado(hoja, "error").length;
+  }
+  $("resumen-resultado").textContent = cuantasEscritas(escritas) + (conError > 0 ? " · " + conError + " con error" : "");
+  $("crudo-resultado").textContent = JSON.stringify(
+    estado.libro.hojas.map((hoja) => ({
+      hoja: hoja.etiqueta,
+      filas: hoja.filas.map((fila) => ({ numero: fila.numero, ...estadoDeFila(hoja, fila) })),
+    })),
+    null,
+    2,
+  );
+}
+
+async function escribirFila(hoja, fila) {
+  const respuesta = await fetch("/api/escribir", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tabla: hoja.tabla, fila: fila.datos }),
+  });
+  const insertada = await respuesta.json();
+  if (insertada.error) throw new Error(insertada.error);
+  estado.escritura.set(claveDeFila(hoja, fila), { tipo: "escrita", id: insertada.id, codigo: insertada.codigo, qr_url: insertada.qr_url ?? null });
+}
+
+function marcarEnCurso(valor) {
+  estado.enCurso = valor;
+  document.documentElement.dataset.enCurso = valor ? "1" : "0";
+}
+
+async function reintentar(hoja) {
+  if (estado.enCurso) return;
+  marcarEnCurso(true);
+  pintarResultado();
+  await escribirHoja(hoja, true);
+  await esperarQr();
+  marcarEnCurso(false);
+  pintarResultado();
+}
+
+async function escribirHoja(hoja, reintento) {
+  const pendientes = reintento ? filasEnEstado(hoja, "error") : filasEnEstado(hoja, "lista");
+  if (pendientes.length === 0) return;
+  estado.erroresHoja.delete(hoja.clave);
+  pintarResultado();
+
+  for (let i = 0; i < pendientes.length; i++) {
+    try {
+      await escribirFila(hoja, pendientes[i]);
+      pintarResultado();
+    } catch (error) {
+      estado.escritura.set(claveDeFila(hoja, pendientes[i]), { tipo: "error", mensaje: error.message });
+      for (const resto of pendientes.slice(i + 1)) {
+        estado.escritura.set(claveDeFila(hoja, resto), { tipo: "error", mensaje: "sin escribir" });
+      }
+      estado.erroresHoja.set(hoja.clave, error.message);
+      pintarResultado();
       return;
     }
   }
-  $("resumen-resultado").textContent = estado.resultados.length + " filas escritas · QR sin confirmar";
-  $("escribir").disabled = false;
+}
+
+async function escribirTodo() {
+  if (!estado.libro || estado.enCurso) return;
+  marcarEnCurso(true);
+  $("escribir").disabled = true;
+  $("incluir").disabled = true;
+  $("resultado").hidden = false;
+  pintarResultado();
+  for (const hoja of estado.libro.hojas) {
+    if (hoja.error) continue;
+    await escribirHoja(hoja, false);
+  }
+  await esperarQr();
+  marcarEnCurso(false);
+  pintarResultado();
+}
+
+async function esperarQr() {
+  const pendientes = [];
+  for (const hoja of estado.libro.hojas) {
+    for (const fila of hoja.filas) {
+      const actual = estadoDeFila(hoja, fila);
+      if (actual.tipo === "escrita" && !actual.qr_url) pendientes.push({ hoja, actual });
+    }
+  }
+  if (pendientes.length === 0) return;
+
+  for (let intento = 0; intento < 15; intento++) {
+    await new Promise((resolver) => setTimeout(resolver, 2000));
+    for (const tabla of [...new Set(pendientes.map((p) => p.hoja.tabla))]) {
+      const grupo = pendientes.filter((p) => p.hoja.tabla === tabla);
+      const respuesta = await fetch("/api/estado", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tabla, ids: grupo.map((p) => p.actual.id) }),
+      });
+      const { filas } = await respuesta.json();
+      for (const encontrada of filas ?? []) {
+        const objetivo = grupo.find((p) => p.actual.id === encontrada.id);
+        if (objetivo && encontrada.qr_url) objetivo.actual.qr_url = encontrada.qr_url;
+      }
+      pintarResultado();
+    }
+    if (pendientes.every((p) => p.actual.qr_url)) return;
+  }
 }
 
 const zona = $("zona");
@@ -242,6 +378,10 @@ zona.addEventListener("click", () => $("archivo").click());
 zona.addEventListener("keydown", (evento) => {
   if (evento.key === "Enter" || evento.key === " ") $("archivo").click();
 });
-$("escribir").addEventListener("click", escribir);
+$("incluir").addEventListener("change", (evento) => {
+  estado.incluirDuplicados = evento.target.checked;
+  pintarValidacion();
+});
+$("escribir").addEventListener("click", escribirTodo);
 
 salud();
