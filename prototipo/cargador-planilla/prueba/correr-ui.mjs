@@ -21,48 +21,65 @@ mkdirSync(CAPTURAS, { recursive: true });
 const navegador = await puppeteer.launch({ headless: true });
 const pagina = await navegador.newPage();
 await pagina.setViewport({ width: 1100, height: 900 });
-
 await pagina.goto(URL_BASE, { waitUntil: "networkidle0" });
-console.log("Salud: " + (await pagina.$eval("#salud", (n) => n.textContent)));
 
+console.log("Salud: " + (await pagina.$eval("#salud", (n) => n.textContent)));
 const entrada = await pagina.$("#archivo");
 await entrada.uploadFile(PLANILLA);
 await pagina.waitForSelector("#validacion:not([hidden])", { timeout: 20000 });
-await pagina.waitForFunction(() => !document.getElementById("escribir").disabled, { timeout: 20000 });
 
 console.log("Resumen: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
-console.log("Filas:");
+console.log("Hojas:");
 console.log(
-  await pagina.$$eval("#tabla-filas tbody tr", (filas) =>
-    filas.map((fila) => "  fila " + fila.children[0].textContent + " | " + fila.children[1].textContent + " | " + fila.children[2].innerText.replace(/\n/g, " / ")).join("\n"),
+  await pagina.$$eval("#hojas .hoja", (bloques) =>
+    bloques
+      .map((bloque) => {
+        const titulo = bloque.querySelector("h3").textContent;
+        const filas = [...bloque.querySelectorAll("tr")].slice(1).map((tr) => {
+          const celdas = [...tr.children].map((celda) => celda.innerText.replace(/\n/g, " / "));
+          return "    " + celdas.join(" | ");
+        });
+        const extra = [...bloque.querySelectorAll(":scope > .aviso, :scope > .problema")].map((n) => "    " + n.innerText);
+        return "  " + titulo + "\n" + [...filas, ...extra].join("\n");
+      })
+      .join("\n"),
   ),
 );
-console.log("Avisos: " + (await pagina.$eval("#avisos", (n) => n.innerText.trim() || "(ninguno)")));
-await pagina.screenshot({ path: join(CAPTURAS, "1-validacion.png"), fullPage: true });
-
 console.log("Botón: " + (await pagina.$eval("#escribir", (n) => n.textContent)));
+await pagina.screenshot({ path: join(CAPTURAS, "1-revision.png"), fullPage: true });
+
 await pagina.click("#escribir");
-await pagina.waitForFunction(() => /Listo:|no apareció/.test(document.getElementById("resumen-resultado").textContent), { timeout: 90000 });
-await new Promise((r) => setTimeout(r, 500));
-
-console.log("Resultado: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
-const resultados = await pagina.$eval("#crudo-resultado", (n) => JSON.parse(n.textContent));
-console.log("Filas escritas: " + resultados.length);
-for (const fila of resultados) console.log("  fila " + fila.numero + " | codigo " + fila.codigo + " | qr_url " + (fila.qr_url ?? "SIN QR"));
-
+await pagina.waitForFunction(() => /filas? escritas?/.test(document.getElementById("resumen-resultado").textContent), { timeout: 90000 });
 await pagina.waitForFunction(
   () => {
-    const imagenes = [...document.querySelectorAll("#tabla-resultado img")];
+    const imagenes = [...document.querySelectorAll("#resultados-hojas img")];
     return imagenes.length > 0 && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
   },
-  { timeout: 20000 },
+  { timeout: 30000 },
 );
-const imagenes = await pagina.$$eval("#tabla-resultado img", (nodos) => nodos.map((n) => n.naturalWidth + "x" + n.naturalHeight));
-console.log("QR pintados: " + imagenes.join(", "));
-await pagina.screenshot({ path: join(CAPTURAS, "2-resultado.png"), fullPage: true });
+console.log("Resultado: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
+console.log(
+  await pagina.$$eval("#resultados-hojas .hoja", (bloques) =>
+    bloques
+      .map((bloque) => {
+        const titulo = bloque.querySelector("h3").textContent;
+        const filas = [...bloque.querySelectorAll("tr")].slice(1).map((tr) => {
+          const celdas = [...tr.children].map((celda) => celda.innerText.replace(/\n/g, " ") || "(QR)");
+          return "    " + celdas.join(" | ");
+        });
+        return "  " + titulo + "\n" + filas.join("\n");
+      })
+      .join("\n"),
+  ),
+);
 
-console.log("Capturas: " + join(CAPTURAS, "1-validacion.png") + " y " + join(CAPTURAS, "2-resultado.png"));
+const resultados = await pagina.$eval("#crudo-resultado", (n) => JSON.parse(n.textContent));
+for (const fila of resultados) console.log("  " + fila.hoja + " fila " + fila.numero + " · " + fila.codigo + " · qr_url " + (fila.qr_url ?? "SIN QR"));
+
+await pagina.screenshot({ path: join(CAPTURAS, "2-resultado.png"), fullPage: true });
+console.log("Capturas: " + join(CAPTURAS, "1-revision.png") + " y " + join(CAPTURAS, "2-resultado.png"));
 console.log("CODIGOS=" + resultados.map((f) => f.codigo).join(","));
+console.log("QR_PINTADOS=" + (await pagina.$$eval("#resultados-hojas img", (n) => n.length)));
 
 await navegador.close();
 if (resultados.length === 0 || resultados.some((f) => !f.qr_url)) process.exit(2);

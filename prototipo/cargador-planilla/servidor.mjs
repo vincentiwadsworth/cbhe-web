@@ -2,8 +2,10 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { leerPlanilla } from "./lib/planilla.mjs";
+import { crearPlantilla } from "./lib/plantilla.mjs";
+import { leerLibro } from "./lib/planilla.mjs";
 import { estadoFilas, insertarFila, leerEntorno } from "./lib/supabase.mjs";
+import { HOJAS, tablaFisica } from "./lib/tablas.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const PUBLICO = join(AQUI, "publico");
@@ -11,7 +13,7 @@ const RAIZ_REPO = join(AQUI, "..", "..");
 const PUERTO = Number(process.env.PUERTO ?? 4747);
 const LIMITE_CUERPO = 20 * 1024 * 1024;
 
-// La clave secreta vive acá y no llega al navegador: el prototipo corre en la máquina del operador.
+// La clave vive en este proceso y no viaja al navegador: la herramienta corre en la computadora donde está el archivo.
 async function cargarEnvDelRepo() {
   const faltantes = ["VITE_SUPABASE_URL", "SUPABASE_SECRET_KEY"].filter((clave) => !process.env[clave]);
   if (faltantes.length === 0) return;
@@ -28,7 +30,7 @@ async function cargarEnvDelRepo() {
       if (!process.env[clave]) process.env[clave] = valor;
     }
   } catch {
-    // Sin .env el servidor arranca igual y el primer pedido informa qué falta.
+    // Sin .env el servidor arranca y el primer pedido informa qué falta.
   }
 }
 
@@ -76,6 +78,10 @@ async function servirEstatico(ruta, res) {
   }
 }
 
+function mapaDeTablas() {
+  return Object.fromEntries(Object.keys(HOJAS).map((clave) => [clave, tablaFisica(clave)]));
+}
+
 const servidor = createServer(async (req, res) => {
   const entorno = leerEntorno();
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -90,14 +96,25 @@ const servidor = createServer(async (req, res) => {
         supabase: entorno.faltantes.length === 0,
         faltantes: entorno.faltantes,
         verificacion: entorno.verificacion ?? null,
+        tablas: mapaDeTablas(),
       });
     }
 
+    if (req.method === "GET" && url.pathname === "/api/plantilla.xlsx") {
+      const plantilla = await crearPlantilla();
+      res.writeHead(200, {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": 'attachment; filename="planilla-certificados.xlsx"',
+        "Content-Length": plantilla.length,
+        "Cache-Control": "no-store",
+      });
+      return res.end(plantilla);
+    }
+
     if (req.method === "POST" && url.pathname === "/api/planilla") {
-      const tabla = url.searchParams.get("tabla") ?? "capacitacion";
       const cuerpo = await leerCuerpo(req);
-      if (cuerpo.length === 0) return responder(res, 400, { error: "El pedido llegó sin archivo." });
-      return responder(res, 200, leerPlanilla(cuerpo, tabla));
+      if (cuerpo.length === 0) return responder(res, 400, { error: "Sin archivo." });
+      return responder(res, 200, leerLibro(cuerpo));
     }
 
     if (req.method === "POST" && url.pathname === "/api/escribir") {
@@ -123,5 +140,6 @@ await cargarEnvDelRepo();
 const entorno = leerEntorno();
 servidor.listen(PUERTO, "127.0.0.1", () => {
   console.log("Prototipo en http://127.0.0.1:" + PUERTO);
-  console.log(entorno.faltantes.length === 0 ? "Credenciales: OK (" + entorno.url + ")" : "Credenciales faltantes: " + entorno.faltantes.join(", "));
+  console.log("Tablas: " + JSON.stringify(mapaDeTablas()));
+  console.log(entorno.faltantes.length === 0 ? "Credenciales: OK (" + entorno.url + ")" : "Faltan credenciales: " + entorno.faltantes.join(", "));
 });

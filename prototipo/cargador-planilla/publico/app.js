@@ -1,4 +1,4 @@
-const estado = { tabla: "capacitacion", planilla: null, resultados: [], verificacion: null };
+const estado = { libro: null, resultados: [], verificacion: null };
 
 const $ = (id) => document.getElementById(id);
 const nodo = (etiqueta, texto, clase) => {
@@ -13,18 +13,13 @@ async function salud() {
     const datos = await (await fetch("/api/salud")).json();
     estado.verificacion = datos.verificacion;
     $("salud").textContent = datos.supabase
-      ? "Credenciales presentes. Escribe contra Supabase con la clave secreta desde el servidor local."
-      : "Faltan credenciales en .env: " + datos.faltantes.join(", ");
+      ? "Supabase: " + Object.values(datos.tablas).join(", ")
+      : "Supabase: faltan " + datos.faltantes.join(", ");
     $("salud").classList.toggle("mal", !datos.supabase);
   } catch {
-    $("salud").textContent = "No responde el servidor local.";
+    $("salud").textContent = "Servidor local: sin respuesta";
     $("salud").classList.add("mal");
   }
-}
-
-function tablaSeleccionada() {
-  const elegida = document.querySelector('input[name="tabla"]:checked');
-  return elegida ? elegida.value : "capacitacion";
 }
 
 function describirFila(datos) {
@@ -37,14 +32,30 @@ function mostrarMensaje(texto, esError) {
   $("mensaje").classList.toggle("mal", Boolean(esError));
 }
 
-function pintarValidacion(planilla) {
-  const cuerpo = $("tabla-filas").querySelector("tbody");
-  cuerpo.replaceChildren();
-  $("avisos").replaceChildren();
+const filas = (cantidad) => cantidad + (cantidad === 1 ? " fila" : " filas");
 
-  for (const aviso of planilla.avisos ?? []) $("avisos").append(nodo("p", aviso, "aviso"));
+function bloqueDeHoja(hoja) {
+  const bloque = nodo("div", undefined, "hoja");
+  bloque.append(nodo("h3", hoja.etiqueta + " · " + filas(hoja.filas.length)));
 
-  for (const fila of planilla.filas) {
+  if (hoja.error) {
+    bloque.append(nodo("p", hoja.error, "problema"));
+    return bloque;
+  }
+
+  for (const aviso of hoja.avisos) bloque.append(nodo("p", aviso, "aviso"));
+
+  if (hoja.filas.length === 0) {
+    bloque.append(nodo("p", "Sin filas", "aviso"));
+    return bloque;
+  }
+
+  const tabla = nodo("table");
+  const encabezado = nodo("tr");
+  for (const titulo of ["Fila", "Datos", "Estado"]) encabezado.append(nodo("th", titulo));
+  tabla.append(encabezado);
+
+  for (const fila of hoja.filas) {
     const tr = nodo("tr");
     tr.append(nodo("td", String(fila.numero)));
     tr.append(nodo("td", describirFila(fila.datos)));
@@ -52,137 +63,157 @@ function pintarValidacion(planilla) {
     if (fila.problemas.length === 0) {
       celda.append(nodo("span", "OK", "ok"));
     } else {
-      celda.append(nodo("span", "No se escribe", "mal-etiqueta"));
-      for (const problema of fila.problemas) celda.append(nodo("div", problema.campo + ": " + problema.mensaje, "problema"));
+      for (const problema of fila.problemas) celda.append(nodo("div", problema, "problema"));
     }
     tr.append(celda);
-    cuerpo.append(tr);
+    tabla.append(tr);
   }
 
-  $("resumen").textContent = planilla.filas.length + " filas: " + planilla.validas + " listas para escribir, " + planilla.conProblemas + " con problemas.";
-  $("crudo").textContent = JSON.stringify(planilla, null, 2);
-  $("escribir").textContent = planilla.validas === 0 ? "No hay filas válidas para escribir" : "Escribir " + planilla.validas + " fila(s) en " + planilla.tabla;
-  $("escribir").disabled = planilla.validas === 0;
+  bloque.append(tabla);
+  return bloque;
+}
+
+function pintarValidacion(libro) {
+  const contenedor = $("hojas");
+  contenedor.replaceChildren();
+  for (const hoja of libro.hojas) contenedor.append(bloqueDeHoja(hoja));
+
+  const listas = libro.hojas.reduce((suma, hoja) => suma + hoja.validas, 0);
+  const conProblemas = libro.hojas.reduce((suma, hoja) => suma + hoja.conProblemas, 0);
+  $("resumen").textContent = listas + " filas listas" + (conProblemas > 0 ? " · " + conProblemas + " con problemas" : "");
+  $("crudo").textContent = JSON.stringify(libro, null, 2);
+  $("escribir").textContent = "Escribir " + listas + (listas === 1 ? " fila" : " filas");
+  $("escribir").disabled = listas === 0;
   $("validacion").hidden = false;
   $("resultado").hidden = true;
 }
 
 async function cargarArchivo(archivo) {
-  estado.tabla = tablaSeleccionada();
-  estado.planilla = null;
+  estado.libro = null;
   estado.resultados = [];
-  mostrarMensaje("Leyendo " + archivo.name + " …", false);
+  mostrarMensaje("Leyendo " + archivo.name, false);
   try {
-    const respuesta = await fetch("/api/planilla?tabla=" + encodeURIComponent(estado.tabla), {
+    const respuesta = await fetch("/api/planilla", {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream" },
       body: archivo,
     });
-    const planilla = await respuesta.json();
-    if (planilla.error) {
+    const libro = await respuesta.json();
+    if (libro.error) {
       $("validacion").hidden = true;
-      mostrarMensaje(planilla.error, true);
+      mostrarMensaje(libro.error, true);
       return;
     }
-    estado.planilla = planilla;
+    estado.libro = libro;
     $("mensaje").hidden = true;
-    pintarValidacion(planilla);
+    pintarValidacion(libro);
   } catch (error) {
-    mostrarMensaje("No se pudo leer el archivo: " + error.message, true);
+    mostrarMensaje("Lectura: " + error.message, true);
   }
 }
 
+function bloqueDeResultado(hoja) {
+  const bloque = nodo("div", undefined, "hoja");
+  bloque.append(nodo("h3", hoja.etiqueta + " · " + filas(hoja.validas)));
+  const tabla = nodo("table");
+  const encabezado = nodo("tr");
+  for (const titulo of ["Fila", "Resultado", "QR", "Verificación"]) encabezado.append(nodo("th", titulo));
+  tabla.append(encabezado);
+  bloque.append(tabla);
+  $("resultados-hojas").append(bloque);
+  return tabla;
+}
+
 async function escribir() {
-  if (!estado.planilla) return;
-  const validas = estado.planilla.filas.filter((fila) => fila.problemas.length === 0);
+  if (!estado.libro) return;
   $("escribir").disabled = true;
   $("resultado").hidden = false;
-  const cuerpo = $("tabla-resultado").querySelector("tbody");
-  cuerpo.replaceChildren();
+  $("resultados-hojas").replaceChildren();
   estado.resultados = [];
 
-  for (const fila of validas) {
-    const tr = nodo("tr");
-    tr.append(nodo("td", String(fila.numero)));
-    const celdaCodigo = nodo("td", "escribiendo…");
-    const celdaQr = nodo("td", "—");
-    const celdaVerificacion = nodo("td", "—");
-    tr.append(celdaCodigo, celdaQr, celdaVerificacion);
-    cuerpo.append(tr);
+  for (const hoja of estado.libro.hojas) {
+    const validas = hoja.filas.filter((fila) => fila.problemas.length === 0);
+    if (hoja.error || validas.length === 0) continue;
+    const tabla = bloqueDeResultado(hoja);
 
-    try {
-      const respuesta = await fetch("/api/escribir", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tabla: estado.planilla.tabla, fila: fila.datos }),
-      });
-      const insertada = await respuesta.json();
-      if (insertada.error) throw new Error(insertada.error);
-      celdaCodigo.textContent = insertada.codigo;
-      estado.resultados.push({ numero: fila.numero, ...insertada, celdaQr, celdaVerificacion });
-      if (estado.verificacion) {
-        const enlace = document.createElement("a");
-        enlace.href = estado.verificacion.replace(/\/$/, "") + "/certificados/?c=" + encodeURIComponent(insertada.codigo);
-        enlace.target = "_blank";
-        enlace.rel = "noreferrer";
-        enlace.textContent = "abrir";
-        celdaVerificacion.append(enlace);
+    for (const fila of validas) {
+      const tr = nodo("tr");
+      const celdaResultado = nodo("td", "…");
+      const celdaQr = nodo("td", "");
+      const celdaVerificacion = nodo("td", "");
+      tr.append(nodo("td", String(fila.numero)), celdaResultado, celdaQr, celdaVerificacion);
+      tabla.append(tr);
+
+      try {
+        const respuesta = await fetch("/api/escribir", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tabla: hoja.tabla, fila: fila.datos }),
+        });
+        const insertada = await respuesta.json();
+        if (insertada.error) throw new Error(insertada.error);
+        celdaResultado.textContent = "Escrito · " + insertada.codigo;
+        estado.resultados.push({ hoja: hoja.etiqueta, tabla: hoja.tabla, numero: fila.numero, ...insertada, celdaQr, celdaVerificacion });
+        if (estado.verificacion) {
+          const enlace = document.createElement("a");
+          enlace.href = estado.verificacion.replace(/\/$/, "") + "/certificados/?c=" + encodeURIComponent(insertada.codigo);
+          enlace.target = "_blank";
+          enlace.rel = "noreferrer";
+          enlace.textContent = "Ver";
+          celdaVerificacion.append(enlace);
+        }
+      } catch (error) {
+        celdaResultado.textContent = "Error · " + error.message;
+        celdaResultado.className = "mal-etiqueta";
+        $("resumen-resultado").textContent = "Cortado en " + hoja.etiqueta + " fila " + fila.numero;
+        $("crudo-resultado").textContent = JSON.stringify(estado.resultados, null, 2);
+        return;
       }
-      celdaQr.textContent = "generando QR…";
-    } catch (error) {
-      celdaCodigo.textContent = "ERROR";
-      celdaCodigo.className = "mal-etiqueta";
-      const celda = tr.children[2];
-      celda.textContent = error.message;
-      $("resumen-resultado").textContent = "Se cortó en la fila " + fila.numero + ": " + error.message;
-      $("crudo-resultado").textContent = JSON.stringify(estado.resultados, null, 2);
-      $("escribir").disabled = false;
-      return;
     }
   }
 
-  $("resumen-resultado").textContent = "Escritas " + estado.resultados.length + " fila(s). Esperando el QR (lo genera la base ~5 s después del INSERT)…";
+  $("resumen-resultado").textContent = estado.resultados.length + (estado.resultados.length === 1 ? " fila escrita" : " filas escritas");
   $("crudo-resultado").textContent = JSON.stringify(estado.resultados, null, 2);
   await esperarQr();
 }
 
 async function esperarQr() {
   if (estado.resultados.length === 0) return;
+  const tablas = [...new Set(estado.resultados.map((r) => r.tabla))];
+
   for (let intento = 0; intento < 15; intento++) {
     await new Promise((resolver) => setTimeout(resolver, 2000));
-    const respuesta = await fetch("/api/estado", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tabla: estado.planilla.tabla, ids: estado.resultados.map((r) => r.id) }),
-    });
-    const { filas } = await respuesta.json();
-    if (!filas) continue;
-    for (const actual of filas) {
-      const resultado = estado.resultados.find((r) => r.id === actual.id);
-      if (!resultado) continue;
-      resultado.qr_url = actual.qr_url;
-      if (actual.qr_url) {
-        resultado.celdaQr.replaceChildren();
+    for (const tabla of tablas) {
+      const pendientes = estado.resultados.filter((r) => r.tabla === tabla);
+      const respuesta = await fetch("/api/estado", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tabla, ids: pendientes.map((r) => r.id) }),
+      });
+      const { filas } = await respuesta.json();
+      for (const actual of filas ?? []) {
+        const resultado = pendientes.find((r) => r.id === actual.id);
+        if (!resultado || !actual.qr_url || resultado.qr_url) continue;
+        resultado.qr_url = actual.qr_url;
         const enlace = document.createElement("a");
         enlace.href = actual.qr_url;
         enlace.target = "_blank";
         enlace.rel = "noreferrer";
         const imagen = document.createElement("img");
         imagen.src = actual.qr_url;
-        imagen.alt = "QR de " + actual.codigo;
+        imagen.alt = actual.codigo;
         imagen.width = 96;
         enlace.append(imagen);
-        resultado.celdaQr.append(enlace);
+        resultado.celdaQr.replaceChildren(enlace);
       }
     }
     $("crudo-resultado").textContent = JSON.stringify(estado.resultados, null, 2);
     if (estado.resultados.every((r) => r.qr_url)) {
-      $("resumen-resultado").textContent = "Listo: " + estado.resultados.length + " fila(s) escritas con código y QR.";
       $("escribir").disabled = false;
       return;
     }
   }
-  $("resumen-resultado").textContent = "Las filas se escribieron, pero el QR no apareció en 30 s. Se puede reintentar desde el Dashboard.";
+  $("resumen-resultado").textContent = estado.resultados.length + " filas escritas · QR sin confirmar";
   $("escribir").disabled = false;
 }
 
@@ -212,11 +243,5 @@ zona.addEventListener("keydown", (evento) => {
   if (evento.key === "Enter" || evento.key === " ") $("archivo").click();
 });
 $("escribir").addEventListener("click", escribir);
-document.querySelectorAll('input[name="tabla"]').forEach((radio) => radio.addEventListener("change", () => {
-  estado.planilla = null;
-  $("validacion").hidden = true;
-  $("resultado").hidden = true;
-  $("mensaje").hidden = true;
-}));
 
 salud();

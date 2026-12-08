@@ -43,20 +43,19 @@ export function aDDMMYYYY(fecha) {
 export function convertirFecha(valor, usa1904) {
   if (valor === null || valor === undefined) return { ok: false, motivo: "vacía" };
   if (valor instanceof Date) {
-    if (Number.isNaN(valor.getTime())) return { ok: false, motivo: "fecha inválida" };
+    if (Number.isNaN(valor.getTime())) return { ok: false, motivo: "inválida" };
     return { ok: true, valor: aYMD(valor), fecha: valor };
   }
   if (typeof valor === "number") {
-    if (!Number.isFinite(valor)) return { ok: false, motivo: "número inválido" };
+    if (!Number.isFinite(valor)) return { ok: false, motivo: "inválida" };
     const fecha = fechaDesdeSerial(valor, usa1904);
     const anio = fecha.getFullYear();
-    if (anio < 1900 || anio > 2100) return { ok: false, motivo: "número " + valor + " fuera del rango de fechas (¿es una fecha?)" };
+    if (anio < 1900 || anio > 2100) return { ok: false, motivo: "inválida" };
     return { ok: true, valor: aYMD(fecha), fecha };
   }
   const texto = String(valor).trim();
   if (texto === "") return { ok: false, motivo: "vacía" };
   const fecha = fechaDesdeTexto(texto);
-  if (!fecha && /^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}$/.test(texto)) return { ok: false, motivo: '"' + texto + '" no es una fecha real' };
-  if (!fecha) return { ok: false, motivo: 'no se entiende "' + texto + '" (usá dd/mm/aaaa o aaaa-mm-dd)' };
+  if (!fecha) return { ok: false, motivo: "inválida" };
   return { ok: true, valor: aYMD(fecha), fecha };
 }

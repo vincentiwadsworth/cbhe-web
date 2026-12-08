@@ -1,4 +1,5 @@
-const TABLAS_VALIDAS = new Set(["capacitacion", "sello"]);
+import { tablasPermitidas } from "./tablas.mjs";
+
 const COLUMNAS_DEL_SISTEMA = new Set(["id", "codigo", "created_at", "qr_url"]);
 
 export function leerEntorno() {
@@ -19,6 +20,7 @@ function cabeceras(clave) {
   };
 }
 
+// Nunca se mandan las columnas que completa la base: un null explícito pisa el trabajo de los triggers.
 export function limpiarFila(fila) {
   const limpia = {};
   for (const [clave, valor] of Object.entries(fila ?? {})) {
@@ -30,9 +32,9 @@ export function limpiarFila(fila) {
 }
 
 export async function insertarFila(entorno, tabla, fila) {
-  if (!TABLAS_VALIDAS.has(tabla)) throw new Error('Tabla no permitida: "' + tabla + '"');
+  if (!tablasPermitidas().has(tabla)) throw new Error("Tabla no configurada: " + tabla);
   const cuerpo = limpiarFila(fila);
-  if (Object.keys(cuerpo).length === 0) throw new Error("La fila no tiene datos para escribir.");
+  if (Object.keys(cuerpo).length === 0) throw new Error("Fila sin datos.");
 
   const respuesta = await fetch(entorno.url + "/rest/v1/" + tabla, {
     method: "POST",
@@ -40,19 +42,19 @@ export async function insertarFila(entorno, tabla, fila) {
     body: JSON.stringify(cuerpo),
   });
   const texto = await respuesta.text();
-  if (!respuesta.ok) throw new Error("Supabase rechazó la fila (" + respuesta.status + "): " + texto);
+  if (!respuesta.ok) throw new Error("HTTP " + respuesta.status + " · " + texto);
   const datos = JSON.parse(texto);
   return Array.isArray(datos) ? datos[0] : datos;
 }
 
 export async function estadoFilas(entorno, tabla, ids) {
-  if (!TABLAS_VALIDAS.has(tabla)) throw new Error('Tabla no permitida: "' + tabla + '"');
+  if (!tablasPermitidas().has(tabla)) throw new Error("Tabla no configurada: " + tabla);
   const limpios = ids.filter((id) => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id));
   if (limpios.length === 0) return [];
   const consulta = "?select=id,codigo,qr_url&id=in.(" + limpios.join(",") + ")";
   const respuesta = await fetch(entorno.url + "/rest/v1/" + tabla + consulta, { headers: cabeceras(entorno.clave) });
   const texto = await respuesta.text();
-  if (!respuesta.ok) throw new Error("Supabase no devolvió el estado (" + respuesta.status + "): " + texto);
+  if (!respuesta.ok) throw new Error("HTTP " + respuesta.status + " · " + texto);
   const datos = JSON.parse(texto);
   return Array.isArray(datos) ? datos : [];
 }

@@ -10,56 +10,39 @@
     <header>
       <p class="marca">PROTOTIPO · no es la herramienta final</p>
       <h1>Cargar certificados desde Excel</h1>
-      <p class="ayuda">Arrastrá un .xlsx, revisá los problemas por fila y recién después escribí en Supabase.</p>
-      <p id="salud" class="salud">Comprobando credenciales…</p>
+      <p id="salud" class="salud">Supabase: …</p>
     </header>
 
     <main>
       <section class="bloque">
-        <h2>1. Qué cargás</h2>
-        <div class="tablas">
-          <label><input type="radio" name="tabla" value="capacitacion" checked /> Capacitación <span class="pista">cursante_nombre · nombre_capacitacion · fecha_emision · fecha_expiracion</span></label>
-          <label><input type="radio" name="tabla" value="sello" /> Sello <span class="pista">empresa_nombre · tipo_certificado · fecha_emision · fecha_expiracion</span></label>
+        <div class="fila-encabezado">
+          <h2>Planilla</h2>
+          <a href="/api/plantilla.xlsx" download="planilla-certificados.xlsx">Plantilla .xlsx</a>
         </div>
-      </section>
-
-      <section class="bloque">
-        <h2>2. Archivo</h2>
         <div id="zona" class="zona" tabindex="0" role="button">
-          <strong>Arrastrá el .xlsx acá</strong> o hacé clic para elegirlo
+          <strong>Arrastrá el .xlsx</strong> o hacé clic
           <input id="archivo" type="file" accept=".xlsx,.xls" hidden />
         </div>
         <p id="mensaje" class="mensaje" hidden></p>
       </section>
 
       <section id="validacion" class="bloque" hidden>
-        <h2>3. Revisión antes de escribir</h2>
+        <h2>Revisión</h2>
         <p id="resumen" class="resumen"></p>
-        <div id="avisos"></div>
-        <table id="tabla-filas">
-          <thead>
-            <tr><th>Fila</th><th>Datos</th><th>Estado</th></tr>
-          </thead>
-          <tbody></tbody>
-        </table>
+        <div id="hojas"></div>
+        <button id="escribir" type="button"></button>
         <details>
-          <summary>Estado crudo (JSON)</summary>
+          <summary>Estado (JSON)</summary>
           <pre id="crudo"></pre>
         </details>
-        <button id="escribir" type="button"></button>
       </section>
 
       <section id="resultado" class="bloque" hidden>
-        <h2>4. Resultado</h2>
+        <h2>Resultado</h2>
         <p id="resumen-resultado" class="resumen"></p>
-        <table id="tabla-resultado">
-          <thead>
-            <tr><th>Fila</th><th>Código</th><th>QR</th><th>Verificación</th></tr>
-          </thead>
-          <tbody></tbody>
-        </table>
+        <div id="resultados-hojas"></div>
         <details>
-          <summary>Estado crudo (JSON)</summary>
+          <summary>Estado (JSON)</summary>
           <pre id="crudo-resultado"></pre>
         </details>
       </section>

@@ -1,28 +1,42 @@
-export const TABLAS = {
-  capacitacion: {
-    etiqueta: "Capacitación",
-    prefijo: "CBHE-C-",
+export const HOJAS = {
+  capacitaciones: {
+    hoja: "Capacitaciones",
+    etiqueta: "Capacitaciones",
+    variableTabla: "TABLA_CAPACITACION",
+    tablaPorDefecto: "capacitacion",
     campos: [
-      { nombre: "cursante_nombre", etiqueta: "Cursante", tipo: "texto", obligatorio: true, alias: ["cursante", "nombre_cursante", "nombre_del_cursante", "alumno"] },
-      { nombre: "nombre_capacitacion", etiqueta: "Capacitación", tipo: "texto", obligatorio: false, alias: ["capacitacion", "curso", "nombre_del_curso", "nombre_capacitacion"] },
-      { nombre: "fecha_emision", etiqueta: "Emisión", tipo: "fecha", obligatorio: true, alias: ["emision", "fecha_de_emision", "fecha"] },
-      { nombre: "fecha_expiracion", etiqueta: "Expiración", tipo: "fecha", obligatorio: false, alias: ["expiracion", "vencimiento", "fecha_de_vencimiento", "fecha_vencimiento", "fecha_expiracion"] },
+      { nombre: "cursante_nombre", tipo: "texto", obligatorio: true, alias: ["cursante", "nombre_cursante", "nombre_del_cursante", "alumno"] },
+      { nombre: "nombre_capacitacion", tipo: "texto", obligatorio: false, alias: ["capacitacion", "curso", "nombre_del_curso"] },
+      { nombre: "fecha_emision", tipo: "fecha", obligatorio: true, alias: ["emision", "fecha_de_emision", "fecha"] },
+      { nombre: "fecha_expiracion", tipo: "fecha", obligatorio: false, alias: ["expiracion", "vencimiento", "fecha_de_vencimiento", "fecha_vencimiento"] },
     ],
   },
-  sello: {
-    etiqueta: "Sello",
-    prefijo: "CBHE-S-",
+  sellos: {
+    hoja: "Sellos",
+    etiqueta: "Sellos",
+    variableTabla: "TABLA_SELLO",
+    tablaPorDefecto: "sello",
     campos: [
-      { nombre: "empresa_nombre", etiqueta: "Empresa", tipo: "texto", obligatorio: true, alias: ["empresa", "nombre_empresa", "razon_social"] },
-      { nombre: "tipo_certificado", etiqueta: "Tipo", tipo: "texto", obligatorio: false, alias: ["tipo", "tipo_de_certificado", "tipo_certificado"], valorPorDefectoEnBase: "Sello CBHE" },
-      { nombre: "fecha_emision", etiqueta: "Emisión", tipo: "fecha", obligatorio: true, alias: ["emision", "fecha_de_emision", "fecha"] },
-      { nombre: "fecha_expiracion", etiqueta: "Expiración", tipo: "fecha", obligatorio: false, alias: ["expiracion", "vencimiento", "fecha_de_vencimiento", "fecha_vencimiento", "fecha_expiracion"] },
+      { nombre: "empresa_nombre", tipo: "texto", obligatorio: true, alias: ["empresa", "nombre_empresa", "razon_social"] },
+      { nombre: "tipo_certificado", tipo: "texto", obligatorio: false, alias: ["tipo", "tipo_de_certificado"] },
+      { nombre: "fecha_emision", tipo: "fecha", obligatorio: true, alias: ["emision", "fecha_de_emision", "fecha"] },
+      { nombre: "fecha_expiracion", tipo: "fecha", obligatorio: false, alias: ["expiracion", "vencimiento", "fecha_de_vencimiento", "fecha_vencimiento"] },
     ],
   },
 };
 
-// Columnas que completa la base. Se ignoran si el Excel las trae: mandarlas con null sobrescribe el trabajo de los triggers.
 export const COLUMNAS_DEL_SISTEMA = ["id", "codigo", "created_at", "qr_url"];
+
+export function tablaFisica(claveHoja) {
+  const hoja = HOJAS[claveHoja];
+  if (!hoja) throw new Error('Hoja desconocida: "' + claveHoja + '"');
+  const configurada = process.env[hoja.variableTabla];
+  return configurada && configurada.trim() !== "" ? configurada.trim() : hoja.tablaPorDefecto;
+}
+
+export function tablasPermitidas() {
+  return new Set(Object.keys(HOJAS).map((clave) => tablaFisica(clave)));
+}
 
 export function normalizarEncabezado(texto) {
   return String(texto ?? "")
@@ -34,7 +48,7 @@ export function normalizarEncabezado(texto) {
     .replace(/^_+|_+$/g, "");
 }
 
-export function campoParaEncabezado(tabla, encabezado) {
+export function campoParaEncabezado(claveHoja, encabezado) {
   const clave = normalizarEncabezado(encabezado);
-  return TABLAS[tabla].campos.find((campo) => campo.nombre === clave || campo.alias.includes(clave)) ?? null;
+  return HOJAS[claveHoja].campos.find((campo) => campo.nombre === clave || campo.alias.includes(clave)) ?? null;
 }

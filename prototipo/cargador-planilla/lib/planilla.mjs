@@ -1,55 +1,64 @@
 import * as XLSX from "xlsx";
 import { aDDMMYYYY, convertirFecha } from "./fechas.mjs";
-import { COLUMNAS_DEL_SISTEMA, TABLAS, campoParaEncabezado, normalizarEncabezado } from "./tablas.mjs";
+import { COLUMNAS_DEL_SISTEMA, HOJAS, campoParaEncabezado, normalizarEncabezado, tablaFisica } from "./tablas.mjs";
 
 const MAX_LARGO_TEXTO = 300;
 
-export function leerPlanilla(buffer, tabla) {
-  const definicion = TABLAS[tabla];
-  if (!definicion) throw new Error('Tabla desconocida: "' + tabla + '"');
-
+export function leerLibro(buffer) {
   const libro = XLSX.read(buffer, { type: "buffer", cellDates: false });
-  const hoja = libro.Sheets[libro.SheetNames[0]];
-  if (!hoja || !hoja["!ref"]) return { error: "El archivo no tiene datos en la primera hoja." };
-
   const usa1904 = Boolean(libro.Workbook?.WBProps?.date1904);
+  const hojas = [];
+
+  for (const clave of Object.keys(HOJAS)) {
+    const buscada = normalizarEncabezado(HOJAS[clave].hoja);
+    const nombre = libro.SheetNames.find((candidata) => normalizarEncabezado(candidata) === buscada);
+    if (!nombre) continue;
+    hojas.push(leerHoja(libro, nombre, clave, usa1904));
+  }
+
+  if (hojas.length === 0) return { error: "Faltan las hojas Capacitaciones y Sellos." };
+  return { hojas };
+}
+
+function leerHoja(libro, nombreHoja, clave, usa1904) {
+  const definicion = HOJAS[clave];
+  const base = { clave, etiqueta: definicion.etiqueta, hoja: nombreHoja, tabla: tablaFisica(clave), filas: [], avisos: [], validas: 0, conProblemas: 0 };
+
+  const hoja = libro.Sheets[nombreHoja];
+  if (!hoja || !hoja["!ref"]) return { ...base, error: "Hoja vacía." };
+
   const crudo = XLSX.utils.sheet_to_json(hoja, { header: 1, raw: true, defval: null, blankrows: true });
-  if (crudo.length === 0) return { error: "La hoja está vacía." };
+  if (crudo.length === 0) return { ...base, error: "Hoja vacía." };
 
-  const encabezados = crudo[0];
   const columnas = [];
-  const desconocidas = [];
-  const delSistema = [];
-
-  encabezados.forEach((texto, indice) => {
-    if (texto === null || String(texto).trim() === "") return;
-    const clave = normalizarEncabezado(texto);
-    if (COLUMNAS_DEL_SISTEMA.includes(clave)) {
-      delSistema.push(clave);
+  const ignoradas = [];
+  crudo[0].forEach((texto, indice) => {
+    if (texto === null || texto === undefined || String(texto).trim() === "") return;
+    const claveColumna = normalizarEncabezado(texto);
+    if (COLUMNAS_DEL_SISTEMA.includes(claveColumna)) {
+      ignoradas.push(claveColumna);
       return;
     }
-    const campo = campoParaEncabezado(tabla, texto);
+    const campo = campoParaEncabezado(clave, texto);
     if (campo) columnas.push({ indice, campo });
-    else desconocidas.push(String(texto).trim());
+    else ignoradas.push(String(texto).trim());
   });
 
-  const faltantes = definicion.campos.filter((campo) => campo.obligatorio && !columnas.some((c) => c.campo.nombre === campo.nombre));
+  const faltantes = definicion.campos.filter((campo) => campo.obligatorio && !columnas.some((columna) => columna.campo.nombre === campo.nombre));
   if (faltantes.length > 0) {
-    return {
-      error: "Faltan columnas obligatorias para " + definicion.etiqueta + ": " + faltantes.map((c) => c.nombre).join(", "),
-    };
+    return { ...base, error: "Falta la columna " + faltantes.map((campo) => campo.nombre).join(", ") + "." };
   }
 
   const avisos = [];
-  if (delSistema.length > 0) avisos.push("Se ignoran las columnas que completa la base: " + delSistema.join(", ") + ".");
-  if (desconocidas.length > 0) avisos.push("Columnas sin usar: " + desconocidas.join(", ") + ".");
+  if (ignoradas.length > 0) avisos.push("Ignoradas: " + ignoradas.join(", "));
 
   const filas = [];
   const vistos = new Map();
 
   for (let i = 1; i < crudo.length; i++) {
     const celdas = crudo[i];
-    if (!celdas || celdas.every((valor) => valor === null || String(valor).trim() === "")) continue;
+    const vacia = !celdas || celdas.every((valor) => valor === null || valor === undefined || String(valor).trim() === "");
+    if (vacia) continue;
 
     const numero = i + 1;
     const datos = {};
@@ -61,44 +70,40 @@ export function leerPlanilla(buffer, tabla) {
       if (campo.tipo === "fecha") {
         const conversion = convertirFecha(valor, usa1904);
         if (!conversion.ok) {
-          if (campo.obligatorio || valor !== null) problemas.push({ campo: campo.nombre, mensaje: conversion.motivo });
+          if (campo.obligatorio || (valor !== null && valor !== undefined && String(valor).trim() !== "")) problemas.push(campo.nombre + " " + conversion.motivo);
           continue;
         }
         fechas[campo.nombre] = conversion.fecha;
         datos[campo.nombre] = conversion.valor;
         continue;
       }
-      const texto = valor === null ? "" : String(valor).trim();
+      const texto = valor === null || valor === undefined ? "" : String(valor).trim();
       if (texto === "") {
-        if (campo.obligatorio) problemas.push({ campo: campo.nombre, mensaje: "vacío" });
+        if (campo.obligatorio) problemas.push(campo.nombre + " vacío");
         continue;
       }
-      if (texto.length > MAX_LARGO_TEXTO) problemas.push({ campo: campo.nombre, mensaje: "más de " + MAX_LARGO_TEXTO + " caracteres" });
+      if (texto.length > MAX_LARGO_TEXTO) problemas.push(campo.nombre + " supera " + MAX_LARGO_TEXTO + " caracteres");
       datos[campo.nombre] = texto;
     }
 
     if (fechas.fecha_emision && fechas.fecha_expiracion && fechas.fecha_expiracion < fechas.fecha_emision) {
-      problemas.push({ campo: "fecha_expiracion", mensaje: "anterior a la emisión (" + aDDMMYYYY(fechas.fecha_emision) + ")" });
+      problemas.push("fecha_expiracion anterior a " + aDDMMYYYY(fechas.fecha_emision));
     }
 
     if (problemas.length === 0) {
-      // Solo cuentan como duplicadas las filas completas con la misma clave de negocio y la misma emisión.
-      const clave = JSON.stringify(datos);
-      if (vistos.has(clave)) problemas.push({ campo: "(fila)", mensaje: "duplicada de la fila " + vistos.get(clave) });
-      else vistos.set(clave, numero);
+      const firma = JSON.stringify(datos);
+      if (vistos.has(firma)) problemas.push("duplicada de la fila " + vistos.get(firma));
+      else vistos.set(firma, numero);
     }
 
     filas.push({ numero, datos, problemas });
   }
 
-  if (filas.length === 0) return { error: "No hay filas con datos debajo del encabezado." };
-
   return {
-    tabla,
-    usa1904,
+    ...base,
     filas,
     avisos,
-    validas: filas.filter((f) => f.problemas.length === 0).length,
-    conProblemas: filas.filter((f) => f.problemas.length > 0).length,
+    validas: filas.filter((fila) => fila.problemas.length === 0).length,
+    conProblemas: filas.filter((fila) => fila.problemas.length > 0).length,
   };
 }
