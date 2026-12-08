@@ -52,7 +52,7 @@ function chip(texto, variante) {
   return elemento;
 }
 
-function alerta(texto) {
+function alerta(texto, opciones = {}) {
   const caja = nodo("div", undefined, "alerta");
   caja.setAttribute("role", "alert");
   const icono = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -68,7 +68,9 @@ function alerta(texto) {
   const punto = document.createElementNS("http://www.w3.org/2000/svg", "path");
   punto.setAttribute("d", "M12 16h.01");
   icono.append(circulo, linea, punto);
-  const cuerpo = nodo("span", texto, "alerta-texto");
+  const cuerpo = nodo("div", undefined, "alerta-cuerpo");
+  if (opciones.titulo) cuerpo.append(nodo("p", opciones.titulo, "alerta-titulo"));
+  cuerpo.append(nodo("p", texto, opciones.codigo ? "alerta-codigo" : "alerta-texto"));
   caja.append(icono, cuerpo);
   return caja;
 }
@@ -93,7 +95,7 @@ function celdaEstado(hoja, fila, clase) {
     celda.append(nodo("code", actual.codigo, "codigo"));
   } else if (actual.tipo === "error") {
     celda.append(chip("Con error", "error"));
-    const detalle = nodo("span", actual.mensaje, "detalle-error");
+    const detalle = nodo("span", actual.mensaje, "detalle-error" + (actual.mensaje.startsWith("HTTP ") ? " detalle-tecnico" : ""));
     detalle.title = actual.mensaje;
     celda.append(detalle);
   } else if (actual.tipo === "escrita") {
@@ -259,7 +261,7 @@ function bloqueDeResultado(hoja) {
     bloque.append(alerta(hoja.error));
     return bloque;
   }
-  if (errorHoja) bloque.append(alerta("No se pudo escribir: " + errorHoja));
+  if (errorHoja) bloque.append(alerta(errorHoja, { titulo: "No se escribió " + hoja.etiqueta, codigo: true }));
   if (hoja.filas.length > 0) bloque.append(tablaDeResultado(hoja));
   return bloque;
 }
@@ -387,7 +389,7 @@ async function escribirFila(hoja, fila) {
   const respuesta = await fetch("/api/escribir", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tabla: hoja.tabla, fila: fila.datos }),
+    body: JSON.stringify({ hoja: hoja.clave, fila: fila.datos }),
   });
   const insertada = await respuesta.json();
   if (insertada.error) throw new Error(insertada.error);
@@ -466,12 +468,12 @@ async function esperarQr() {
   for (let intento = 0; intento < 15; intento++) {
     await new Promise((resolver) => setTimeout(resolver, 2000));
     let cambio = false;
-    for (const tabla of [...new Set(pendientes.map((p) => p.hoja.tabla))]) {
-      const grupo = pendientes.filter((p) => p.hoja.tabla === tabla);
+    for (const clave of [...new Set(pendientes.map((p) => p.hoja.clave))]) {
+      const grupo = pendientes.filter((p) => p.hoja.clave === clave);
       const respuesta = await fetch("/api/estado", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tabla, ids: grupo.map((p) => p.actual.id) }),
+        body: JSON.stringify({ hoja: clave, ids: grupo.map((p) => p.actual.id) }),
       });
       const { filas } = await respuesta.json();
       for (const encontrada of filas ?? []) {

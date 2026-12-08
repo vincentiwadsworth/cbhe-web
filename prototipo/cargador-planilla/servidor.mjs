@@ -10,30 +10,8 @@ import { HOJAS, tablaFisica } from "./lib/tablas.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const PUBLICO = join(AQUI, "publico");
-const RAIZ_REPO = join(AQUI, "..", "..");
 const PUERTO = Number(process.env.PUERTO ?? 4747);
 const LIMITE_CUERPO = 20 * 1024 * 1024;
-
-// La clave vive en este proceso y no viaja al navegador: la herramienta corre en la computadora donde está el archivo.
-async function cargarEnvDelRepo() {
-  const faltantes = ["VITE_SUPABASE_URL", "SUPABASE_SECRET_KEY"].filter((clave) => !process.env[clave]);
-  if (faltantes.length === 0) return;
-  try {
-    const texto = await readFile(join(RAIZ_REPO, ".env"), "utf8");
-    for (const linea of texto.split(/\r?\n/)) {
-      const limpia = linea.trim();
-      if (!limpia || limpia.startsWith("#")) continue;
-      const corte = limpia.indexOf("=");
-      if (corte === -1) continue;
-      const clave = limpia.slice(0, corte).trim();
-      let valor = limpia.slice(corte + 1).trim();
-      if ((valor.startsWith('"') && valor.endsWith('"')) || (valor.startsWith("'") && valor.endsWith("'"))) valor = valor.slice(1, -1);
-      if (!process.env[clave]) process.env[clave] = valor;
-    }
-  } catch {
-    // Sin .env el servidor arranca y el primer pedido informa qué falta.
-  }
-}
 
 function responder(res, estado, cuerpo) {
   const texto = typeof cuerpo === "string" ? cuerpo : JSON.stringify(cuerpo);
@@ -132,21 +110,17 @@ const servidor = createServer(async (req, res) => {
 
     if (req.method === "POST" && url.pathname === "/api/escribir") {
       if (entorno.faltantes.length > 0) return responder(res, 500, { error: "Faltan credenciales: " + entorno.faltantes.join(", ") });
-      const { tabla, fila } = JSON.parse((await leerCuerpo(req)).toString("utf8") || "{}");
-      // Gancho de prueba: fuerza el próximo INSERT a fallar para ver el corte de una hoja sin tocar la otra.
-      const fallasForzadas = Number(process.env.PROTOTIPO_FALLA_ESCRITURA ?? 0);
-      if (fallasForzadas > 0) {
-        process.env.PROTOTIPO_FALLA_ESCRITURA = String(fallasForzadas - 1);
-        throw new Error("falla forzada de escritura (PROTOTIPO_FALLA_ESCRITURA)");
-      }
-      const insertada = await insertarFila(entorno, tabla, fila);
+      const { hoja, fila } = JSON.parse((await leerCuerpo(req)).toString("utf8") || "{}");
+      if (!Object.hasOwn(HOJAS, hoja)) return responder(res, 400, { error: "Hoja desconocida: " + hoja });
+      const insertada = await insertarFila(entorno, tablaFisica(hoja), fila);
       return responder(res, 200, { id: insertada.id, codigo: insertada.codigo, qr_url: insertada.qr_url ?? null });
     }
 
     if (req.method === "POST" && url.pathname === "/api/estado") {
       if (entorno.faltantes.length > 0) return responder(res, 500, { error: "Faltan credenciales: " + entorno.faltantes.join(", ") });
-      const { tabla, ids } = JSON.parse((await leerCuerpo(req)).toString("utf8") || "{}");
-      return responder(res, 200, { filas: await estadoFilas(entorno, tabla, ids ?? []) });
+      const { hoja, ids } = JSON.parse((await leerCuerpo(req)).toString("utf8") || "{}");
+      if (!Object.hasOwn(HOJAS, hoja)) return responder(res, 400, { error: "Hoja desconocida: " + hoja });
+      return responder(res, 200, { filas: await estadoFilas(entorno, tablaFisica(hoja), ids ?? []) });
     }
 
     return responder(res, 404, "No encontrado");
@@ -155,7 +129,6 @@ const servidor = createServer(async (req, res) => {
   }
 });
 
-await cargarEnvDelRepo();
 const entorno = leerEntorno();
 servidor.listen(PUERTO, "127.0.0.1", () => {
   console.log("Prototipo en http://127.0.0.1:" + PUERTO);

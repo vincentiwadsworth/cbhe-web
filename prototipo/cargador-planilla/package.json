@@ -4,7 +4,7 @@
   "type": "module",
   "description": "PROTOTIPO descartable: carga de certificados desde Excel.",
   "scripts": {
-    "start": "node servidor.mjs",
+    "start": "node --env-file-if-exists=../../.env servidor.mjs",
     "armar-planilla": "node prueba/armar-planilla.mjs"
   },
   "dependencies": {

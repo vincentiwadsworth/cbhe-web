@@ -25,11 +25,11 @@ La página entrega la plantilla en **Descargar plantilla**: un libro con las dos
 
 ## Variables
 
-Del `.env` del repo: `VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `PUBLIC_VERIFICATION_URL`.
+`npm start` carga el `.env` del repo con `--env-file-if-exists=../../.env`. El proceso lee el entorno y no lo busca por su cuenta: sin `.env` arranca igual y el primer pedido informa qué variable falta.
 
-Nombres de tabla, con sus valores por defecto: `TABLA_CAPACITACION` (`capacitacion`) y `TABLA_SELLO` (`sello`).
+Del `.env`: `VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `PUBLIC_VERIFICATION_URL`.
 
-`PROTOTIPO_FALLA_ESCRITURA=<n>` hace fallar los próximos n INSERT con un error textual. Existe para probar el corte de una hoja sin tocar la otra.
+Nombres de tabla, con sus valores por defecto: `TABLA_CAPACITACION` (`capacitacion`) y `TABLA_SELLO` (`sello`). El navegador manda la clave de la hoja; el servidor resuelve la tabla con estas variables.
 
 ## Reglas
 
@@ -51,7 +51,7 @@ node prueba/correr-ui.mjs prueba/planilla-prueba.xlsx     # requiere PUPPETEER_D
 node prueba/limpiar.mjs CBHE-C-xxxx CBHE-S-yyyy
 ```
 
-El runner deja cuatro capturas en `prueba/capturas`: vacío, revisión, resultado y reintento. Arranca el servidor con `PROTOTIPO_FALLA_ESCRITURA=1` para que la primera hoja falle y aparezca el reintento.
+El runner deja cuatro capturas en `prueba/capturas`: vacío, revisión, resultado y reintento. Levanta el servidor en el puerto 4748 y lo reinicia entre fases: escribe Capacitaciones con `TABLA_CAPACITACION=capacitacion_inexistente` para que PostgREST devuelva el error, y vuelve a la tabla real para el reintento.
 
 El libro de prueba espera una fila `PROTOTIPO PRUEBA 000` ya cargada en `capacitacion`: la hoja trae la misma fila con otras mayúsculas, un acento y espacios de más.
 

@@ -227,7 +227,16 @@ a { color: var(--marca); text-underline-offset: 2px; }
   line-height: 1.45;
 }
 .alerta .icono { color: var(--err); margin-top: 1px; }
+.alerta-cuerpo { min-width: 0; }
+.alerta-titulo { font-weight: 600; }
 .alerta-texto { overflow-wrap: anywhere; }
+.alerta-codigo {
+  margin-top: 0.125rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 .hoja .alerta { margin: 0 0 0.75rem; }
 
 .aviso { margin: 0 0 0.5rem; font-size: 0.75rem; color: var(--tenue); }
@@ -235,8 +244,8 @@ a { color: var(--marca); text-underline-offset: 2px; }
 
 /* Hojas y tablas */
 
-.hoja { padding: 1.25rem 0; border-top: 1px solid var(--borde-tenue); }
-.hoja:first-child { padding-top: 0; border-top: 0; }
+.hoja { padding-bottom: 1.25rem; }
+.hoja + .hoja { padding-top: 1.25rem; border-top: 1px solid var(--borde-tenue); }
 .hoja:last-child { padding-bottom: 0; }
 
 .conteo { font-weight: 400; color: var(--tenue); }
@@ -337,6 +346,12 @@ a { color: var(--marca); text-underline-offset: 2px; }
   overflow-wrap: anywhere;
 }
 
+.detalle-tecnico {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0;
+}
+
 .detalle-error {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -374,7 +389,12 @@ a { color: var(--marca); text-underline-offset: 2px; }
   line-height: 1.2;
   text-align: center;
 }
-.celda-verificacion a { font-size: 0.8125rem; font-weight: 600; }
+.celda-verificacion a {
+  display: inline-block;
+  padding-block: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
 
 /* Acciones */
 
