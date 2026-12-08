@@ -40,6 +40,17 @@ const leerBloques = (selector, celda) =>
     celda,
   );
 
+// El estado pasa a "escrita" antes de que el PNG del QR termine de decodificar: la captura espera la imagen pintada.
+const esperarQrPintado = (cantidad) =>
+  pagina.waitForFunction(
+    (esperadas) => {
+      const imagenes = [...document.querySelectorAll("#resultados-hojas img")];
+      return imagenes.length === esperadas && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
+    },
+    { timeout: 30000 },
+    cantidad,
+  );
+
 const imprimir = (titulo, bloques) => {
   console.log(titulo + ":");
   for (const bloque of bloques) {
@@ -64,6 +75,7 @@ await pagina.click("#escribir");
 await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "1", { timeout: 20000 });
 await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 120000 });
 await pagina.waitForFunction(() => document.querySelector("#resultados-hojas button") !== null, { timeout: 20000 });
+await esperarQrPintado(1);
 console.log("Resultado: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
 imprimir("Resultado", await leerBloques("#resultados-hojas", ".celda-resultado"));
 await pagina.screenshot({ path: join(CAPTURAS, "2-resultado.png"), fullPage: true });
@@ -71,14 +83,7 @@ await pagina.screenshot({ path: join(CAPTURAS, "2-resultado.png"), fullPage: tru
 await pagina.click("#resultados-hojas button");
 await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "1", { timeout: 20000 });
 await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 120000 });
-await pagina.waitForFunction(
-  (selector) => {
-    const imagenes = [...document.querySelectorAll(selector)];
-    return imagenes.length === 2 && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
-  },
-  { timeout: 30000 },
-  "#resultados-hojas img",
-);
+await esperarQrPintado(2);
 console.log("Reintento: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
 imprimir("Después del reintento", await leerBloques("#resultados-hojas", ".celda-resultado"));
 console.log("Revisión después del reintento: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
@@ -94,7 +99,7 @@ for (const hoja of estados) {
 await pagina.screenshot({ path: join(CAPTURAS, "3-reintento.png"), fullPage: true });
 console.log("Capturas: " + ["0-vacio.png", "1-revision.png", "2-resultado.png", "3-reintento.png"].map((n) => join(CAPTURAS, n)).join(", "));
 console.log("CODIGOS=" + estados.flatMap((h) => h.filas.filter((f) => f.codigo).map((f) => f.codigo)).join(","));
-console.log("QR_PINTADOS=" + (await pagina.$$eval("#resultados-hojas img", (n) => n.length)));
+console.log("QR_PINTADOS=" + (await pagina.$$eval("#resultados-hojas img", (imagenes) => imagenes.filter((imagen) => imagen.complete && imagen.naturalWidth > 0).length)));
 
 await navegador.close();
 const escritas = estados.flatMap((h) => h.filas.filter((f) => f.tipo === "escrita"));
