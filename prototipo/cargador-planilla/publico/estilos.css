@@ -1,0 +1,25 @@
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 64rem; padding: 1.5rem 1rem 4rem; font-family: system-ui, sans-serif; color: #14212b; background: #f7f9fa; }
+header { border-bottom: 2px solid #14212b; padding-bottom: 1rem; margin-bottom: 1.5rem; }
+h1 { margin: .25rem 0 .5rem; font-size: 1.6rem; }
+h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+.marca { margin: 0; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: #b3261e; font-weight: 700; }
+.ayuda, .pista, .aviso { color: #4a5b68; font-size: .85rem; }
+.salud { font-size: .85rem; color: #1d6b3a; }
+.salud.mal, .mal { color: #b3261e; }
+.bloque { background: #fff; border: 1px solid #d6dee4; border-radius: .5rem; padding: 1rem; margin-bottom: 1rem; }
+.tablas label { display: block; margin: .35rem 0; }
+.zona { border: 2px dashed #8fa3b1; border-radius: .5rem; padding: 1.75rem 1rem; text-align: center; cursor: pointer; color: #33454f; }
+.zona.activa, .zona:focus-visible { border-color: #14212b; background: #eef4f7; }
+.mensaje { margin: .75rem 0 0; font-size: .9rem; }
+.resumen { font-weight: 600; margin: .25rem 0 .75rem; }
+table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-bottom: .75rem; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .5rem; border-bottom: 1px solid #e3e9ee; }
+th { background: #eef2f5; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.ok { color: #1d6b3a; font-weight: 700; }
+.mal-etiqueta { color: #b3261e; font-weight: 700; }
+.problema { color: #b3261e; font-size: .82rem; }
+button { font: inherit; padding: .55rem 1rem; border-radius: .35rem; border: 1px solid #14212b; background: #14212b; color: #fff; cursor: pointer; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+details { margin-top: .5rem; }
+pre { background: #f2f5f7; padding: .75rem; overflow: auto; max-height: 22rem; font-size: .75rem; }
