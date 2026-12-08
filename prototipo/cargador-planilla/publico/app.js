@@ -628,6 +628,15 @@ async function esperarQr() {
   }
 }
 
+// La barra fija de móvil reserva su alto al final del documento: el contenido no queda debajo.
+const barraAcciones = $("barra-acciones");
+const medirBarra = () => {
+  const alto = barraAcciones.getClientRects().length > 0 ? Math.ceil(barraAcciones.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty("--alto-barra", alto + "px");
+};
+new ResizeObserver(medirBarra).observe(barraAcciones);
+medirBarra();
+
 const panelPlanilla = $("panel-planilla");
 let arrastres = 0;
 

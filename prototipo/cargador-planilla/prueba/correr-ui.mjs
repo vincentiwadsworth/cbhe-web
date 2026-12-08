@@ -62,7 +62,7 @@ async function bajar(proceso) {
   }
 }
 
-const navegador = await puppeteer.launch({ headless: true });
+const navegador = await puppeteer.launch({ headless: true, ignoreDefaultArgs: ["--hide-scrollbars"] });
 const pagina = await navegador.newPage();
 await pagina.setViewport({ width: 1280, height: 900 });
 await pagina.setRequestInterception(true);
@@ -108,6 +108,36 @@ try {
   await captura("2-revision-60-scroll-1280");
   await ancho(390);
   await captura("3-revision-60-390");
+  await pagina.evaluate(() => window.scrollTo(0, 0));
+  await esperar(300);
+  const anchoScroll = await pagina.evaluate(() => document.documentElement.clientWidth);
+  await pagina.mouse.move(anchoScroll + 6, 200);
+  await pagina.mouse.down();
+  await pagina.mouse.move(anchoScroll + 6, 520, { steps: 8 });
+  await pagina.mouse.up();
+  await esperar(300);
+  console.log("390 scrollbar: " + (await pagina.evaluate(() => window.scrollY)));
+  await pagina.mouse.move(200, 400);
+  await pagina.mouse.wheel({ deltaY: 700 });
+  await esperar(400);
+  console.log("390 rueda: " + (await pagina.evaluate(() => window.scrollY)));
+  await pagina.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await esperar(400);
+  const fin390 = await pagina.evaluate(() => {
+    const ultima = document.querySelector("#hojas .hoja:last-child tbody tr:last-child");
+    const barra = document.getElementById("barra-acciones");
+    return {
+      scrollY: window.scrollY,
+      max: document.scrollingElement.scrollHeight - window.innerHeight,
+      ultimaAbajo: Math.round(ultima.getBoundingClientRect().bottom),
+      barraArriba: Math.round(barra.getBoundingClientRect().top),
+      barraAlto: Math.round(barra.getBoundingClientRect().height),
+      reserva: getComputedStyle(document.body).paddingBottom,
+    };
+  });
+  console.log("390 fin: " + JSON.stringify(fin390));
+  await captura("10-revision-390-final");
+  if (fin390.ultimaAbajo > fin390.barraArriba) console.log("FALLA: la barra tapa la tarjeta");
   await ancho(1280);
   await pagina.evaluate(() => window.scrollTo(0, 0));
 
