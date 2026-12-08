@@ -16,8 +16,12 @@ export function leerLibro(buffer) {
     hojas.push(leerHoja(libro, nombre, clave, usa1904));
   }
 
-  if (hojas.length === 0) return { error: "Faltan las hojas Capacitaciones y Sellos." };
-  return { hojas };
+  const faltantes = Object.keys(HOJAS)
+    .filter((clave) => !hojas.some((hoja) => hoja.clave === clave))
+    .map((clave) => ({ clave, etiqueta: HOJAS[clave].etiqueta }));
+
+  if (hojas.length === 0) return { error: "Faltan las hojas " + faltantes.map((falta) => falta.etiqueta).join(" y ") + "." };
+  return { hojas, faltantes };
 }
 
 function leerHoja(libro, nombreHoja, clave, usa1904) {

@@ -10,7 +10,10 @@
   </head>
   <body>
     <header class="cabecera">
-      <h1>Cargar certificados</h1>
+      <div class="cabecera-titulo">
+        <h1>Cargar certificados</h1>
+        <p class="entorno"><span class="entorno-punto" aria-hidden="true"></span>Producción · cbhe.org.bo</p>
+      </div>
       <p id="salud" class="salud" role="status">
         <span class="salud-punto" aria-hidden="true"></span>
         <span id="salud-texto">Comprobando base…</span>
@@ -21,10 +24,6 @@
       <section class="panel" id="panel-planilla" aria-labelledby="t-planilla">
         <div class="panel-cabecera">
           <h2 id="t-planilla">Planilla</h2>
-          <a class="enlace" href="/api/plantilla.xlsx" download="planilla-certificados.xlsx">
-            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg>
-            Descargar plantilla
-          </a>
         </div>
 
         <div id="preparacion">
@@ -36,15 +35,27 @@
             <span class="zona-ayuda" id="zona-ayuda">Máximo 20 MB</span>
           </button>
 
+          <div class="plantilla">
+            <p class="plantilla-texto">Dos hojas: Capacitaciones y Sellos.</p>
+            <a class="boton boton-secundario" href="/api/plantilla.xlsx" download="planilla-certificados.xlsx">
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg>
+              Descargar plantilla
+            </a>
+          </div>
+
           <div id="mensaje" class="alerta" role="alert" hidden>
             <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
-            <span id="mensaje-texto"></span>
+            <div class="alerta-cuerpo">
+              <p id="mensaje-texto" class="alerta-texto"></p>
+              <a id="mensaje-accion" class="alerta-accion" href="/api/plantilla.xlsx" download="planilla-certificados.xlsx" hidden>Descargar plantilla</a>
+            </div>
           </div>
 
           <dl class="contrato">
-            <div><dt>Capacitaciones</dt><dd>Cursante · Capacitación · Emisión · Expiración</dd></div>
-            <div><dt>Sellos</dt><dd>Empresa · Tipo · Emisión · Expiración</dd></div>
+            <div><dt>Capacitaciones</dt><dd>Cursante* · Capacitación · Emisión* · Expiración</dd></div>
+            <div><dt>Sellos</dt><dd>Empresa* · Tipo · Emisión* · Expiración</dd></div>
           </dl>
+          <p class="contrato-nota">* obligatoria</p>
         </div>
 
         <div id="archivo-cargado" class="archivo" hidden>
@@ -63,15 +74,25 @@
         <div class="panel-cabecera">
           <div class="panel-titulo">
             <h2 id="t-revision" tabindex="-1">Revisión</h2>
-            <p id="resumen" class="resumen"></p>
+            <p id="resumen" class="resumen" aria-live="polite"></p>
+          </div>
+        </div>
+        <div id="faltante" class="alerta alerta-aviso" role="alert" hidden>
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          <div class="alerta-cuerpo">
+            <p class="alerta-titulo" id="faltante-texto"></p>
+            <p class="alerta-texto" id="faltante-detalle"></p>
           </div>
         </div>
         <div id="hojas" class="hojas"></div>
-        <div class="acciones">
-          <label class="opcion" for="incluir">
-            <input id="incluir" type="checkbox" />
-            <span>Incluir ya cargadas</span>
-          </label>
+        <div id="barra-acciones" class="barra-acciones">
+          <div class="barra-datos">
+            <p id="barra-resumen" class="barra-resumen"></p>
+            <label class="opcion" for="incluir">
+              <input id="incluir" type="checkbox" />
+              <span id="incluir-texto">Incluir ya cargadas</span>
+            </label>
+          </div>
           <button id="escribir" class="boton boton-primario" type="button"></button>
         </div>
         <pre id="crudo" hidden></pre>
@@ -81,7 +102,7 @@
         <div class="panel-cabecera">
           <div class="panel-titulo">
             <h2 id="t-resultado" tabindex="-1">Resultado</h2>
-            <p id="resumen-resultado" class="resumen"></p>
+            <p id="resumen-resultado" class="resumen" tabindex="-1" aria-live="polite"></p>
           </div>
           <div class="progreso" id="progreso" role="status" hidden>
             <span class="progreso-barra"><span id="progreso-valor"></span></span>
@@ -94,6 +115,16 @@
     </main>
 
     <footer class="pie">Prototipo local · no es la herramienta final</footer>
+
+    <dialog id="dialogo" class="dialogo" aria-labelledby="dialogo-titulo">
+      <h2 id="dialogo-titulo" class="dialogo-titulo"></h2>
+      <p id="dialogo-texto" class="dialogo-texto"></p>
+      <p id="dialogo-detalle" class="dialogo-detalle" hidden></p>
+      <div class="dialogo-acciones">
+        <button type="button" class="boton boton-secundario" id="dialogo-cancelar">Cancelar</button>
+        <button type="button" class="boton boton-primario" id="dialogo-aceptar"></button>
+      </div>
+    </dialog>
 
     <script src="app.js"></script>
   </body>

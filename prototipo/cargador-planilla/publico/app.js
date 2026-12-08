@@ -1,5 +1,6 @@
 const estado = {
   libro: null,
+  faltantes: [],
   incluirDuplicados: false,
   escritura: new Map(),
   erroresHoja: new Map(),
@@ -7,7 +8,10 @@ const estado = {
   enCurso: false,
   fase: "vacio",
   progreso: { hechas: 0, total: 0 },
+  qrVencidos: new Set(),
 };
+
+document.documentElement.dataset.enCurso = "0";
 
 const $ = (id) => document.getElementById(id);
 const nodo = (etiqueta, texto, clase) => {
@@ -16,8 +20,7 @@ const nodo = (etiqueta, texto, clase) => {
   if (clase) elemento.className = clase;
   return elemento;
 };
-const cuantasFilas = (cantidad) => cantidad + (cantidad === 1 ? " fila" : " filas");
-const cuantasEscritas = (cantidad) => cantidad + (cantidad === 1 ? " escrita" : " escritas");
+const cuantosCertificados = (cantidad) => cantidad + (cantidad === 1 ? " certificado" : " certificados");
 const cuantasHojas = (cantidad) => cantidad + (cantidad === 1 ? " hoja" : " hojas");
 const claveDeFila = (hoja, fila) => hoja.clave + ":" + fila.numero;
 
@@ -27,12 +30,23 @@ function estadoDeFila(hoja, fila) {
   const guardado = estado.escritura.get(claveDeFila(hoja, fila));
   if (guardado) return guardado;
   if (fila.problemas.length > 0) return { tipo: "invalida" };
-  if (fila.duplicado && !estado.incluirDuplicados) return { tipo: "duplicada", codigo: fila.duplicado.codigo };
+  if (fila.duplicado) {
+    return estado.incluirDuplicados
+      ? { tipo: "duplicada-incluida", codigo: fila.duplicado.codigo }
+      : { tipo: "duplicada", codigo: fila.duplicado.codigo };
+  }
   return { tipo: "lista" };
 }
 
 function filasEnEstado(hoja, tipo) {
   return hoja.filas.filter((fila) => estadoDeFila(hoja, fila).tipo === tipo);
+}
+
+function filasPorEmitir(hoja) {
+  return hoja.filas.filter((fila) => {
+    const tipo = estadoDeFila(hoja, fila).tipo;
+    return tipo === "lista" || tipo === "duplicada-incluida";
+  });
 }
 
 function textoDeValor(campo, valor) {
@@ -68,9 +82,16 @@ function alerta(texto, opciones = {}) {
   const punto = document.createElementNS("http://www.w3.org/2000/svg", "path");
   punto.setAttribute("d", "M12 16h.01");
   icono.append(circulo, linea, punto);
+
   const cuerpo = nodo("div", undefined, "alerta-cuerpo");
   if (opciones.titulo) cuerpo.append(nodo("p", opciones.titulo, "alerta-titulo"));
-  cuerpo.append(nodo("p", texto, opciones.codigo ? "alerta-codigo" : "alerta-texto"));
+  cuerpo.append(nodo("p", texto, "alerta-texto"));
+  if (opciones.detalle) {
+    const detalles = nodo("details", undefined, "alerta-detalle");
+    detalles.append(nodo("summary", "Detalle técnico"));
+    detalles.append(nodo("code", opciones.detalle, "alerta-codigo"));
+    cuerpo.append(detalles);
+  }
   caja.append(icono, cuerpo);
   return caja;
 }
@@ -78,34 +99,51 @@ function alerta(texto, opciones = {}) {
 function celdaDato(campo, fila) {
   const valor = textoDeValor(campo, fila.datos[campo.nombre]);
   const celda = nodo("td", valor === "" ? "—" : valor, "celda-dato" + (campo.tipo === "fecha" ? " celda-fecha" : "") + (valor === "" ? " dato-vacio" : ""));
+  celda.dataset.etiqueta = campo.etiqueta;
   if (valor.length > 32) celda.title = valor;
   return celda;
 }
 
-function celdaEstado(hoja, fila, clase) {
+function mensajeCorto(mensaje) {
+  return mensaje.startsWith("HTTP ") ? mensaje.split(" · ")[0] : mensaje;
+}
+
+function celdaEstado(hoja, fila, clase, opciones = {}) {
   const celda = nodo("td", undefined, clase);
+  celda.dataset.etiqueta = clase === "celda-resultado" ? "Resultado" : "Estado";
+  const cuerpo = nodo("div", undefined, "celda-cuerpo");
   const actual = estadoDeFila(hoja, fila);
   if (actual.tipo === "invalida") {
-    celda.append(chip("Con problemas", "error"));
+    cuerpo.append(chip("Con problemas", "error"));
+    cuerpo.append(nodo("p", "Corregir en el archivo", "accion-estado"));
     const lista = nodo("ul", undefined, "problemas");
     for (const problema of fila.problemas) lista.append(nodo("li", problema));
-    celda.append(lista);
-  } else if (actual.tipo === "duplicada") {
-    celda.append(chip("Ya cargada", "duplicada"));
-    celda.append(nodo("code", actual.codigo, "codigo"));
+    cuerpo.append(lista);
+  } else if (actual.tipo === "duplicada" || actual.tipo === "duplicada-incluida") {
+    cuerpo.append(chip("Ya cargada", "duplicada"));
+    if (actual.tipo === "duplicada-incluida") cuerpo.append(nodo("span", "se incluirá", "chip-nota"));
+    cuerpo.append(nodo("code", actual.codigo, "codigo"));
   } else if (actual.tipo === "error") {
-    celda.append(chip("Con error", "error"));
-    const detalle = nodo("span", actual.mensaje, "detalle-error" + (actual.mensaje.startsWith("HTTP ") ? " detalle-tecnico" : ""));
+    cuerpo.append(chip("No se pudo escribir", "error"));
+    cuerpo.append(nodo("p", "Reintentar", "accion-estado"));
+    const detalle = nodo("span", mensajeCorto(actual.mensaje), "detalle-error");
     detalle.title = actual.mensaje;
-    celda.append(detalle);
+    cuerpo.append(detalle);
   } else if (actual.tipo === "escrita") {
-    celda.append(chip("Escrita", "escrita"));
-    celda.append(nodo("code", actual.codigo, "codigo"));
+    cuerpo.append(chip("Emitido", "emitido"));
+    if (!opciones.codigoAparte) cuerpo.append(nodo("code", actual.codigo, "codigo"));
   } else if (actual.tipo === "escribiendo") {
-    celda.append(chip("Escribiendo…", "leyendo"));
+    cuerpo.append(chip("Emitiendo…", "leyendo"));
   } else {
-    celda.append(chip("Lista", "lista"));
+    cuerpo.append(chip("Lista", "lista"));
   }
+  celda.append(cuerpo);
+  return celda;
+}
+
+function numeroDeFila(fila) {
+  const celda = nodo("td", String(fila.numero), "celda-numero");
+  celda.dataset.etiqueta = "Fila";
   return celda;
 }
 
@@ -122,7 +160,7 @@ function tablaDeRevision(hoja) {
   const tbody = nodo("tbody");
   for (const fila of hoja.filas) {
     const tr = nodo("tr");
-    tr.append(nodo("td", String(fila.numero), "celda-numero"));
+    tr.append(numeroDeFila(fila));
     for (const campo of hoja.columnas) tr.append(celdaDato(campo, fila));
     tr.append(celdaEstado(hoja, fila, "celda-estado"));
     tbody.append(tr);
@@ -133,12 +171,71 @@ function tablaDeRevision(hoja) {
   return marco;
 }
 
+function celdaQr(hoja, fila, actual) {
+  const celda = nodo("td", undefined, "celda-qr");
+  celda.dataset.etiqueta = "QR";
+  if (actual.tipo !== "escrita") return celda;
+  const cuerpo = nodo("div", undefined, "celda-cuerpo");
+  celda.append(cuerpo);
+
+  const marco = nodo("span", undefined, "qr-marco");
+  const espera = nodo("span", "Generando…", "qr-espera");
+  marco.append(espera);
+
+  if (actual.qr_url) {
+    const enlace = document.createElement("a");
+    enlace.href = actual.qr_url;
+    enlace.target = "_blank";
+    enlace.rel = "noreferrer";
+    enlace.setAttribute("aria-label", "Abrir el QR de " + actual.codigo);
+    const imagen = document.createElement("img");
+    imagen.src = actual.qr_url;
+    imagen.alt = "";
+    imagen.width = 120;
+    imagen.height = 120;
+    imagen.addEventListener("load", () => espera.remove(), { once: true });
+    if (imagen.complete && imagen.naturalWidth > 0) espera.remove();
+    enlace.append(imagen);
+    marco.append(enlace);
+    cuerpo.append(marco);
+    cuerpo.append(nodo("code", actual.codigo, "codigo qr-codigo"));
+    return celda;
+  }
+
+  const vencido = estado.qrVencidos.has(claveDeFila(hoja, fila));
+  marco.classList.toggle("qr-vencido", vencido);
+  if (vencido) espera.textContent = "QR no generado";
+  cuerpo.append(marco);
+  if (vencido) {
+    const boton = nodo("button", "Reintentar", "qr-reintento");
+    boton.type = "button";
+    boton.setAttribute("aria-label", "Reintentar el QR de " + actual.codigo);
+    boton.addEventListener("click", reintentarQr);
+    cuerpo.append(boton);
+    cuerpo.append(nodo("code", actual.codigo, "codigo qr-codigo"));
+  }
+  return celda;
+}
+
+function celdaVerificacion(actual) {
+  const celda = nodo("td", undefined, "celda-verificacion");
+  celda.dataset.etiqueta = "Verificación";
+  if (actual.tipo !== "escrita" || !estado.verificacion) return celda;
+  const enlace = document.createElement("a");
+  enlace.href = estado.verificacion.replace(/\/$/, "") + "/certificados/?c=" + encodeURIComponent(actual.codigo);
+  enlace.target = "_blank";
+  enlace.rel = "noreferrer";
+  enlace.textContent = "Verificar";
+  enlace.setAttribute("aria-label", "Verificar " + actual.codigo + " en el sitio público");
+  celda.append(enlace);
+  return celda;
+}
+
 function tablaDeResultado(hoja) {
   const tabla = nodo("table", undefined, "tabla tabla-resultado");
   const encabezado = nodo("tr");
   encabezado.append(nodo("th", "Fila"));
-  const identificador = hoja.columnas[0];
-  if (identificador) encabezado.append(nodo("th", identificador.etiqueta));
+  for (const campo of hoja.columnas) encabezado.append(nodo("th", campo.etiqueta));
   encabezado.append(nodo("th", "Resultado"), nodo("th", "QR"), nodo("th", "Verificación"));
   const thead = nodo("thead");
   thead.append(encabezado);
@@ -148,42 +245,9 @@ function tablaDeResultado(hoja) {
   for (const fila of hoja.filas) {
     const actual = estadoDeFila(hoja, fila);
     const tr = nodo("tr");
-    tr.append(nodo("td", String(fila.numero), "celda-numero"));
-    if (identificador) tr.append(celdaDato(identificador, fila));
-
-    const celdaResultado = celdaEstado(hoja, fila, "celda-resultado");
-    const celdaQr = nodo("td", undefined, "celda-qr");
-    const celdaVerificacion = nodo("td", undefined, "celda-verificacion");
-    if (actual.tipo === "escrita") {
-      const marco = nodo("span", undefined, "qr-marco");
-      marco.append(nodo("span", "Generando…", "qr-espera"));
-      if (actual.qr_url) {
-        const enlace = document.createElement("a");
-        enlace.href = actual.qr_url;
-        enlace.target = "_blank";
-        enlace.rel = "noreferrer";
-        enlace.setAttribute("aria-label", "Abrir el QR de " + actual.codigo);
-        const imagen = document.createElement("img");
-        imagen.src = actual.qr_url;
-        imagen.alt = "";
-        imagen.width = 72;
-        imagen.height = 72;
-        enlace.append(imagen);
-        marco.append(enlace);
-      }
-      celdaQr.append(marco);
-      if (estado.verificacion) {
-        const enlace = document.createElement("a");
-        enlace.href = estado.verificacion.replace(/\/$/, "") + "/certificados/?c=" + encodeURIComponent(actual.codigo);
-        enlace.target = "_blank";
-        enlace.rel = "noreferrer";
-        enlace.textContent = "Verificar";
-        enlace.setAttribute("aria-label", "Verificar " + actual.codigo + " en el sitio público");
-        celdaVerificacion.append(enlace);
-      }
-    }
-
-    tr.append(celdaResultado, celdaQr, celdaVerificacion);
+    tr.append(numeroDeFila(fila));
+    for (const campo of hoja.columnas) tr.append(celdaDato(campo, fila));
+    tr.append(celdaEstado(hoja, fila, "celda-resultado", { codigoAparte: true }), celdaQr(hoja, fila, actual), celdaVerificacion(actual));
     tbody.append(tr);
   }
   tabla.append(tbody);
@@ -196,7 +260,7 @@ function bloqueDeHoja(hoja) {
   const bloque = nodo("div", undefined, "hoja");
   const cabecera = nodo("div", undefined, "hoja-cabecera");
   const titulo = nodo("h3");
-  titulo.append(document.createTextNode(hoja.etiqueta + " · "), nodo("span", cuantasFilas(hoja.filas.length), "conteo"));
+  titulo.append(document.createTextNode(hoja.etiqueta + " · "), nodo("span", cuantosCertificados(hoja.filas.length), "conteo"));
   cabecera.append(titulo);
   bloque.append(cabecera);
 
@@ -213,44 +277,61 @@ function bloqueDeHoja(hoja) {
   return bloque;
 }
 
-// La revisión cuenta el estado vigente: una fila escrita deja de ser lista.
+// La revisión cuenta el estado vigente: una fila emitida deja de estar pendiente.
 function pintarValidacion() {
   const libro = estado.libro;
   const contenedor = $("hojas");
   contenedor.replaceChildren();
   for (const hoja of libro.hojas) contenedor.append(bloqueDeHoja(hoja));
 
-  const cuenta = { lista: 0, escrita: 0, duplicada: 0, error: 0, invalida: 0 };
+  const cuenta = { lista: 0, incluida: 0, escrita: 0, duplicada: 0, error: 0, invalida: 0 };
   for (const hoja of libro.hojas) {
-    for (const fila of hoja.filas) cuenta[estadoDeFila(hoja, fila).tipo] += 1;
+    for (const fila of hoja.filas) {
+      const tipo = estadoDeFila(hoja, fila).tipo;
+      if (tipo === "duplicada-incluida") cuenta.incluida += 1;
+      else cuenta[tipo] += 1;
+    }
   }
+  const porEmitir = cuenta.lista + cuenta.incluida;
+  const yaCargadas = cuenta.duplicada + cuenta.incluida;
 
   const partes = [];
-  if (cuenta.lista > 0) partes.push(cuenta.lista + " por escribir");
-  if (cuenta.duplicada > 0) partes.push(cuenta.duplicada + (cuenta.duplicada === 1 ? " ya cargada" : " ya cargadas"));
+  if (porEmitir > 0) partes.push(porEmitir + " por emitir");
+  if (yaCargadas > 0) partes.push(yaCargadas + (yaCargadas === 1 ? " ya cargada" : " ya cargadas"));
   if (cuenta.invalida > 0) partes.push(cuenta.invalida + " con problemas");
-  if (cuenta.escrita > 0) partes.push(cuenta.escrita + (cuenta.escrita === 1 ? " escrita" : " escritas"));
+  if (cuenta.escrita > 0) partes.push(cuenta.escrita + (cuenta.escrita === 1 ? " emitido" : " emitidos"));
   if (cuenta.error > 0) partes.push(cuenta.error + (cuenta.error === 1 ? " con error" : " con errores"));
 
   $("resumen").textContent = partes.length > 0 ? partes.join(" · ") : "Sin filas";
+  $("barra-resumen").textContent = porEmitir > 0 ? porEmitir + " por emitir" : "Nada por emitir";
   $("crudo").textContent = JSON.stringify(libro, null, 2);
-  $("escribir").textContent = "Escribir " + cuantasFilas(cuenta.lista);
-  $("escribir").disabled = estado.enCurso || cuenta.lista === 0;
+
+  const faltan = estado.faltantes.length > 0;
+  $("faltante").hidden = !faltan;
+  if (faltan) {
+    const nombres = estado.faltantes.map((falta) => falta.etiqueta).join(" y ");
+    $("faltante-texto").textContent = "Falta la hoja " + nombres + ".";
+    $("faltante-detalle").textContent = "El archivo trae " + libro.hojas.map((hoja) => hoja.etiqueta).join(" y ") + ". La emisión cubre solo lo que trae.";
+  }
+
+  $("incluir-texto").textContent = yaCargadas > 0 ? "Incluir " + (yaCargadas === 1 ? "1 ya cargada" : yaCargadas + " ya cargadas") : "Incluir ya cargadas";
+  $("escribir").textContent = "Emitir " + cuantosCertificados(porEmitir);
+  $("escribir").disabled = estado.enCurso || porEmitir === 0;
   $("validacion").hidden = estado.fase !== "revision";
 }
 
 function bloqueDeResultado(hoja) {
   const bloque = nodo("div", undefined, "hoja");
-  const escritas = filasEnEstado(hoja, "escrita").length;
+  const emitidas = filasEnEstado(hoja, "escrita").length;
   const reintentables = filasEnEstado(hoja, "error").length;
   const errorHoja = estado.erroresHoja.get(hoja.clave);
 
   const cabecera = nodo("div", undefined, "hoja-cabecera");
   const titulo = nodo("h3");
-  titulo.append(document.createTextNode(hoja.etiqueta + " · "), nodo("span", cuantasEscritas(escritas), "conteo"));
+  titulo.append(document.createTextNode(hoja.etiqueta + " · "), nodo("span", emitidas + (emitidas === 1 ? " emitido" : " emitidos"), "conteo"));
   cabecera.append(titulo);
   if (reintentables > 0 && !estado.enCurso) {
-    const boton = nodo("button", "Reintentar " + hoja.etiqueta + " · " + cuantasFilas(reintentables), "boton boton-secundario");
+    const boton = nodo("button", "Reintentar " + hoja.etiqueta + " · " + cuantosCertificados(reintentables), "boton boton-secundario");
     boton.type = "button";
     boton.addEventListener("click", () => reintentar(hoja));
     cabecera.append(boton);
@@ -261,7 +342,9 @@ function bloqueDeResultado(hoja) {
     bloque.append(alerta(hoja.error));
     return bloque;
   }
-  if (errorHoja) bloque.append(alerta(errorHoja, { titulo: "No se escribió " + hoja.etiqueta, codigo: true }));
+  if (errorHoja) {
+    bloque.append(alerta("No se escribió " + hoja.etiqueta + ". Reintenta; si sigue, avisa a sistemas.", { detalle: errorHoja }));
+  }
   if (hoja.filas.length > 0) bloque.append(tablaDeResultado(hoja));
   return bloque;
 }
@@ -272,13 +355,21 @@ function pintarResultado() {
   contenedor.replaceChildren();
   for (const hoja of estado.libro.hojas) contenedor.append(bloqueDeResultado(hoja));
 
-  let escritas = 0;
-  let conError = 0;
+  const cuenta = { escrita: 0, error: 0, invalida: 0, duplicada: 0 };
   for (const hoja of estado.libro.hojas) {
-    escritas += filasEnEstado(hoja, "escrita").length;
-    conError += filasEnEstado(hoja, "error").length;
+    for (const fila of hoja.filas) {
+      const tipo = estadoDeFila(hoja, fila).tipo;
+      if (tipo === "duplicada" || tipo === "duplicada-incluida") cuenta.duplicada += 1;
+      else if (cuenta[tipo] !== undefined) cuenta[tipo] += 1;
+    }
   }
-  $("resumen-resultado").textContent = cuantasEscritas(escritas) + (conError > 0 ? " · " + conError + (conError === 1 ? " con error" : " con errores") : "");
+  const partes = [];
+  if (cuenta.escrita > 0) partes.push(cuenta.escrita + (cuenta.escrita === 1 ? " emitido" : " emitidos"));
+  if (cuenta.error > 0) partes.push(cuenta.error + (cuenta.error === 1 ? " con error" : " con errores"));
+  if (cuenta.invalida > 0) partes.push(cuenta.invalida + " con problemas");
+  if (cuenta.duplicada > 0) partes.push(cuenta.duplicada + (cuenta.duplicada === 1 ? " ya cargada" : " ya cargadas"));
+  $("resumen-resultado").textContent = partes.length > 0 ? partes.join(" · ") : "Sin filas";
+
   $("crudo-resultado").textContent = JSON.stringify(
     estado.libro.hojas.map((hoja) => ({
       hoja: hoja.etiqueta,
@@ -292,7 +383,7 @@ function pintarResultado() {
   $("progreso").hidden = !enMarcha;
   if (enMarcha) {
     const { hechas, total } = estado.progreso;
-    $("progreso-texto").textContent = "Escribiendo " + hechas + " de " + total + "…";
+    $("progreso-texto").textContent = "Emitiendo " + hechas + " de " + total + "…";
     $("progreso-valor").style.width = Math.round((hechas / total) * 100) + "%";
   }
 }
@@ -310,14 +401,20 @@ async function salud() {
   }
 }
 
-function mostrarMensaje(texto) {
+function mostrarMensaje(texto, conPlantilla) {
   $("mensaje-texto").textContent = texto;
+  $("mensaje-accion").hidden = !conPlantilla;
   $("mensaje").hidden = false;
 }
 
 function ocultarMensaje() {
   $("mensaje").hidden = true;
   $("mensaje-texto").textContent = "";
+  $("mensaje-accion").hidden = true;
+}
+
+function esPlanilla(archivo) {
+  return /\.(xlsx|xls)$/i.test(archivo.name);
 }
 
 function zonaLeyendo(archivo) {
@@ -339,11 +436,34 @@ function mostrarPlanilla() {
   $("archivo-cargado").hidden = true;
 }
 
+function preguntar(opciones, alAceptar) {
+  const dialogo = $("dialogo");
+  $("dialogo-titulo").textContent = opciones.titulo;
+  $("dialogo-texto").textContent = opciones.texto;
+  $("dialogo-detalle").textContent = opciones.detalle ?? "";
+  $("dialogo-detalle").hidden = !opciones.detalle;
+  $("dialogo-aceptar").textContent = opciones.aceptar;
+  dialogo.returnValue = "";
+  const alCerrar = () => {
+    dialogo.removeEventListener("close", alCerrar);
+    if (dialogo.returnValue === "si") alAceptar();
+  };
+  dialogo.addEventListener("close", alCerrar);
+  dialogo.showModal();
+}
+
 async function cargarArchivo(archivo) {
   if (estado.enCurso) return;
+  if (!esPlanilla(archivo)) {
+    mostrarMensaje(archivo.name + " no es un Excel válido.", true);
+    mostrarPlanilla();
+    return;
+  }
   estado.libro = null;
+  estado.faltantes = [];
   estado.escritura = new Map();
   estado.erroresHoja = new Map();
+  estado.qrVencidos = new Set();
   estado.fase = "vacio";
   estado.progreso = { hechas: 0, total: 0 };
   ocultarMensaje();
@@ -358,26 +478,27 @@ async function cargarArchivo(archivo) {
     });
     const libro = await respuesta.json();
     if (libro.error) {
-      mostrarMensaje(libro.error);
+      mostrarMensaje(libro.error, true);
       zonaLista();
       mostrarPlanilla();
       return;
     }
     const filas = libro.hojas.reduce((total, hoja) => total + hoja.filas.length, 0);
     estado.libro = libro;
+    estado.faltantes = libro.faltantes ?? [];
     estado.incluirDuplicados = false;
     $("incluir").checked = false;
     $("incluir").disabled = false;
     $("archivo-nombre").textContent = archivo.name;
     $("archivo-nombre").title = archivo.name;
-    $("archivo-meta").textContent = cuantasHojas(libro.hojas.length) + " · " + cuantasFilas(filas);
+    $("archivo-meta").textContent = cuantasHojas(libro.hojas.length) + " · " + cuantosCertificados(filas);
     $("preparacion").hidden = true;
     $("archivo-cargado").hidden = false;
     estado.fase = "revision";
     pintarValidacion();
     $("t-revision").focus();
   } catch {
-    mostrarMensaje("No se pudo leer la planilla.");
+    mostrarMensaje("No se pudo leer la planilla.", true);
     zonaLista();
     mostrarPlanilla();
   }
@@ -399,10 +520,12 @@ async function escribirFila(hoja, fila) {
 function marcarEnCurso(valor) {
   estado.enCurso = valor;
   document.documentElement.dataset.enCurso = valor ? "1" : "0";
+  $("cambiar").disabled = valor;
+  $("incluir").disabled = valor;
 }
 
 async function escribirHoja(hoja, reintento) {
-  const pendientes = reintento ? filasEnEstado(hoja, "error") : filasEnEstado(hoja, "lista");
+  const pendientes = reintento ? filasEnEstado(hoja, "error") : filasPorEmitir(hoja);
   if (pendientes.length === 0) return;
   estado.erroresHoja.delete(hoja.clave);
   pintarResultado();
@@ -427,11 +550,11 @@ async function escribirHoja(hoja, reintento) {
 
 async function escribirTodo() {
   if (!estado.libro || estado.enCurso) return;
-  const total = estado.libro.hojas.reduce((suma, hoja) => suma + filasEnEstado(hoja, "lista").length, 0);
+  const total = estado.libro.hojas.reduce((suma, hoja) => suma + filasPorEmitir(hoja).length, 0);
+  if (total === 0) return;
   marcarEnCurso(true);
   estado.fase = "resultado";
   estado.progreso = { hechas: 0, total };
-  $("incluir").disabled = true;
   $("resultado").hidden = false;
   pintarResultado();
   $("t-resultado").focus();
@@ -442,6 +565,7 @@ async function escribirTodo() {
   await esperarQr();
   marcarEnCurso(false);
   pintarResultado();
+  $("resumen-resultado").focus();
 }
 
 async function reintentar(hoja) {
@@ -453,6 +577,15 @@ async function reintentar(hoja) {
   await esperarQr();
   marcarEnCurso(false);
   pintarResultado();
+  $("resumen-resultado").focus();
+}
+
+async function reintentarQr() {
+  if (estado.enCurso) return;
+  marcarEnCurso(true);
+  await esperarQr();
+  marcarEnCurso(false);
+  pintarResultado();
 }
 
 async function esperarQr() {
@@ -460,10 +593,12 @@ async function esperarQr() {
   for (const hoja of estado.libro.hojas) {
     for (const fila of hoja.filas) {
       const actual = estadoDeFila(hoja, fila);
-      if (actual.tipo === "escrita" && !actual.qr_url) pendientes.push({ hoja, actual });
+      if (actual.tipo === "escrita" && !actual.qr_url) pendientes.push({ hoja, fila, actual });
     }
   }
   if (pendientes.length === 0) return;
+  for (const pendiente of pendientes) estado.qrVencidos.delete(claveDeFila(pendiente.hoja, pendiente.fila));
+  pintarResultado();
 
   for (let intento = 0; intento < 15; intento++) {
     await new Promise((resolver) => setTimeout(resolver, 2000));
@@ -487,6 +622,10 @@ async function esperarQr() {
     if (cambio) pintarResultado();
     if (pendientes.every((p) => p.actual.qr_url)) return;
   }
+
+  for (const pendiente of pendientes) {
+    if (!pendiente.actual.qr_url) estado.qrVencidos.add(claveDeFila(pendiente.hoja, pendiente.fila));
+  }
 }
 
 const panelPlanilla = $("panel-planilla");
@@ -498,7 +637,19 @@ $("archivo").addEventListener("change", (evento) => {
   if (archivo) cargarArchivo(archivo);
 });
 $("zona").addEventListener("click", () => $("archivo").click());
-$("cambiar").addEventListener("click", () => $("archivo").click());
+$("cambiar").addEventListener("click", () => {
+  if (estado.fase === "resultado") {
+    preguntar(
+      { titulo: "Cambiar de archivo", texto: "Se pierden los códigos y QR de esta carga.", aceptar: "Cambiar" },
+      () => $("archivo").click(),
+    );
+    return;
+  }
+  $("archivo").click();
+});
+$("dialogo-cancelar").addEventListener("click", () => $("dialogo").close("no"));
+$("dialogo-aceptar").addEventListener("click", () => $("dialogo").close("si"));
+
 panelPlanilla.addEventListener("dragenter", (evento) => {
   evento.preventDefault();
   arrastres += 1;
@@ -520,6 +671,22 @@ $("incluir").addEventListener("change", (evento) => {
   estado.incluirDuplicados = evento.target.checked;
   pintarValidacion();
 });
-$("escribir").addEventListener("click", escribirTodo);
+$("escribir").addEventListener("click", () => {
+  if (estado.enCurso || !estado.libro) return;
+  const total = estado.libro.hojas.reduce((suma, hoja) => suma + filasPorEmitir(hoja).length, 0);
+  if (total === 0) return;
+  const faltan = estado.faltantes.map((falta) => falta.etiqueta).join(" y ");
+  preguntar(
+    {
+      titulo: "Emitir en producción",
+      texto: "Vas a emitir " + cuantosCertificados(total) + " en producción.",
+      detalle: faltan
+        ? "Falta la hoja " + faltan + ". Se emite solo lo que trae el archivo."
+        : "La escritura va a cbhe.org.bo y los QR quedan públicos.",
+      aceptar: "Emitir " + cuantosCertificados(total),
+    },
+    escribirTodo,
+  );
+});
 
 salud();

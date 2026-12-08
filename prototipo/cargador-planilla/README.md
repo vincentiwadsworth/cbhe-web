@@ -33,25 +33,32 @@ Nombres de tabla, con sus valores por defecto: `TABLA_CAPACITACION` (`capacitaci
 
 ## Reglas
 
+- La pantalla escribe en la base real de producción (`cbhe.org.bo`) y los QR quedan públicos. Antes de emitir, un diálogo confirma cuántos certificados se van a emitir.
 - Antes de escribir, cada hoja consulta su tabla y marca **Ya cargada** la fila que ya está, con su código. La comparación es por nombre + motivo + fecha de emisión (empresa + tipo + fecha en Sellos), sin mayúsculas, acentos ni espacios de más.
-- Las filas ya cargadas no se escriben. La casilla **Incluir ya cargadas** las escribe igual; arranca apagada.
-- Cada hoja se escribe y se informa por separado: `Capacitaciones · 3 escritas`, `Sellos · 0 escritas` con el error de la hoja arriba de su tabla.
-- Si una hoja falla, la otra queda escrita. El botón **Reintentar** aparece solo en la hoja que no se escribió y escribe únicamente esas filas.
-- Cada fila queda en uno de cinco estados: **Lista**, **Escribiendo…**, **Escrita**, **Ya cargada** o **Con problemas**. La escritura rechazada por la base cuenta como **Con error**.
-- Fila con un problema: no se escribe; el resto de la hoja sí.
+- Las filas ya cargadas no se emiten. La casilla **Incluir N ya cargadas** las suma a la emisión; la fila conserva su estado y su código, y el resumen cuenta cuántas existen.
+- Cada hoja se emite y se informa por separado: `Capacitaciones · 3 emitidos`, `Sellos · 0 emitidos` con el aviso de la hoja arriba de su tabla.
+- Si una hoja falla, la otra queda emitida. El botón **Reintentar** aparece solo en la hoja que no se emitió y escribe únicamente esas filas. El aviso usa frase de operador y el error de la base queda en **Detalle técnico**.
+- Cada fila queda en uno de cinco estados: **Lista**, **Emitiendo…**, **Emitido**, **Ya cargada** o **Con problemas**. La emisión rechazada por la base cuenta como **No se pudo escribir**.
+- Fila con un problema: no se emite; el resto de la hoja sí. El estado indica **Corregir en el archivo** y el motivo.
 - Fila repetida dentro del archivo: la segunda queda con problemas.
+- Si falta una hoja, la revisión la nombra y el diálogo de emisión lo confirma antes de escribir.
+- Si el QR no llega en 30 s, el marco pasa a **QR no generado** con **Reintentar**; el código y la verificación siguen disponibles.
 - Un POST por fila.
-- Después de escribir consulta `codigo` y `qr_url` cada 2 s durante 30 s.
+- Después de emitir consulta `codigo` y `qr_url` cada 2 s durante 30 s.
 
 ## Prueba
 
 ```
 node prueba/armar-planilla.mjs prueba/planilla-prueba.xlsx
+node prueba/armar-planilla.mjs prueba/planilla-60.xlsx --filas=60
+node prueba/armar-planilla.mjs prueba/planilla-una-hoja.xlsx --solo=capacitaciones --filas=5
 node prueba/correr-ui.mjs prueba/planilla-prueba.xlsx     # requiere PUPPETEER_DESDE
 node prueba/limpiar.mjs CBHE-C-xxxx CBHE-S-yyyy
 ```
 
-El runner deja cuatro capturas en `prueba/capturas`: vacío, revisión, resultado y reintento. Levanta el servidor en el puerto 4748 y lo reinicia entre fases: escribe Capacitaciones con `TABLA_CAPACITACION=capacitacion_inexistente` para que PostgREST devuelva el error, y vuelve a la tabla real para el reintento.
+El runner arma los tres libros, levanta el servidor en el puerto 4748 y recorre los estados: vacío, revisión con 60 filas y con duplicadas incluidas, confirmación de producción, resultado con QR vencido y recuperado, y planilla de una sola hoja. Deja las capturas en `prueba/capturas`, a 1280 y 390.
+
+Provoca el corte de una hoja con `TABLA_CAPACITACION=capacitacion_inexistente`: PostgREST devuelve el error real y el reintento vuelve a la tabla buena.
 
 El libro de prueba espera una fila `PROTOTIPO PRUEBA 000` ya cargada en `capacitacion`: la hoja trae la misma fila con otras mayúsculas, un acento y espacios de más.
 

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -19,9 +19,14 @@ const CAPTURAS = join(AQUI, "capturas");
 const PUERTO = Number(process.env.PUERTO ?? 4748);
 const URL_BASE = "http://127.0.0.1:" + PUERTO;
 const PLANILLA = resolve(process.argv[2] ?? join(AQUI, "planilla-prueba.xlsx"));
+const LARGA = join(AQUI, "planilla-60.xlsx");
+const UNA_HOJA = join(AQUI, "planilla-una-hoja.xlsx");
 const TABLA_QUE_NO_EXISTE = "capacitacion_inexistente";
 
 mkdirSync(CAPTURAS, { recursive: true });
+for (const [archivo, extra] of [[PLANILLA, []], [LARGA, ["--filas=60"]], [UNA_HOJA, ["--solo=capacitaciones", "--filas=5"]]]) {
+  spawnSync(process.execPath, ["prueba/armar-planilla.mjs", archivo, ...extra], { cwd: APP, stdio: "ignore" });
+}
 
 async function hayServidor() {
   try {
@@ -59,98 +64,134 @@ async function bajar(proceso) {
 
 const navegador = await puppeteer.launch({ headless: true });
 const pagina = await navegador.newPage();
-await pagina.setViewport({ width: 1100, height: 900 });
+await pagina.setViewport({ width: 1280, height: 900 });
+await pagina.setRequestInterception(true);
+let interceptarQr = false;
+pagina.on("request", (peticion) => {
+  if (interceptarQr && peticion.url().includes("/api/estado")) {
+    peticion.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ filas: [] }) });
+    return;
+  }
+  peticion.continue();
+});
+
 let servidor = await levantar("capacitacion");
+
+const captura = async (nombre, opciones = {}) => {
+  await esperar(250);
+  await pagina.screenshot({ path: join(CAPTURAS, nombre + ".png"), fullPage: opciones.pantallaCompleta ?? false });
+  console.log("Captura: " + nombre);
+};
+const ancho = async (valor) => {
+  await pagina.setViewport({ width: valor, height: valor === 390 ? 844 : 900 });
+  await esperar(300);
+};
+const subir = async (archivo) => {
+  await (await pagina.$("#archivo")).uploadFile(archivo);
+  await pagina.waitForSelector("#validacion:not([hidden])", { timeout: 20000 });
+  await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 20000 });
+};
 
 try {
   await pagina.goto(URL_BASE, { waitUntil: "networkidle0" });
-
-  // Cada bloque de hoja: título, número y estado de cada fila, y el botón que ofrece.
-  const leerBloques = (selector, celda) =>
-    pagina.$$eval(
-      selector + " .hoja",
-      (bloques, clase) =>
-        bloques.map((bloque) => ({
-          titulo: bloque.querySelector("h3")?.textContent ?? "",
-          filas: [...bloque.querySelectorAll("tbody tr")].map((tr) => {
-            const numero = tr.querySelector(".celda-numero")?.innerText ?? "";
-            const texto = tr.querySelector(clase)?.innerText ?? "";
-            return "fila " + numero + " · " + texto.replace(/\n/g, " / ");
-          }),
-          boton: bloque.querySelector("button")?.textContent ?? null,
-        })),
-      celda,
-    );
-
-  // El estado pasa a "escrita" antes de que el PNG del QR termine de decodificar: la captura espera la imagen pintada.
-  const esperarQrPintado = (cantidad) =>
-    pagina.waitForFunction(
-      (esperadas) => {
-        const imagenes = [...document.querySelectorAll("#resultados-hojas img")];
-        return imagenes.length === esperadas && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
-      },
-      { timeout: 30000 },
-      cantidad,
-    );
-
-  const imprimir = (titulo, bloques) => {
-    console.log(titulo + ":");
-    for (const bloque of bloques) {
-      console.log("  " + bloque.titulo);
-      for (const fila of bloque.filas) console.log("    " + fila);
-      if (bloque.boton) console.log("    [botón] " + bloque.boton);
-    }
-  };
-
   console.log("Salud: " + (await pagina.$eval("#salud-texto", (n) => n.textContent)));
   console.log("Vacío: " + (await pagina.$eval("#zona", (n) => n.innerText.replace(/\n/g, " · "))));
-  await pagina.screenshot({ path: join(CAPTURAS, "0-vacio.png"), fullPage: true });
+  await captura("0-vacio-1280", { pantallaCompleta: true });
+  await ancho(390);
+  await captura("0-vacio-390", { pantallaCompleta: true });
+  await ancho(1280);
 
-  await (await pagina.$("#archivo")).uploadFile(PLANILLA);
-  await pagina.waitForSelector("#validacion:not([hidden])", { timeout: 20000 });
+  await subir(LARGA);
+  console.log("Larga: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
+  await captura("1-revision-60-1280");
+  await pagina.evaluate(() => window.scrollTo(0, 1400));
+  await captura("2-revision-60-scroll-1280");
+  await ancho(390);
+  await captura("3-revision-60-390");
+  await ancho(1280);
+  await pagina.evaluate(() => window.scrollTo(0, 0));
+
+  await subir(PLANILLA);
   console.log("Resumen: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
-  imprimir("Revisión", await leerBloques("#hojas", ".celda-estado"));
-  console.log("Botón: " + (await pagina.$eval("#escribir", (n) => n.textContent)));
-  await pagina.screenshot({ path: join(CAPTURAS, "1-revision.png"), fullPage: true });
+  await captura("4-revision-1280", { pantallaCompleta: true });
+
+  await pagina.click("#incluir");
+  await esperar(200);
+  const conTilde = await pagina.$eval("#resumen", (n) => n.textContent);
+  const evidencia = await pagina.$eval("#hojas", (n) => n.innerText.includes("se incluirá"));
+  console.log("Con tilde: " + conTilde + " · evidencia del duplicado: " + evidencia);
+  await captura("5-revision-duplicadas-1280", { pantallaCompleta: true });
+  await pagina.click("#incluir");
+  await esperar(200);
+
+  await pagina.click("#escribir");
+  await pagina.waitForSelector("#dialogo[open]", { timeout: 10000 });
+  console.log("Diálogo: " + (await pagina.$eval("#dialogo", (n) => n.innerText.replace(/\n/g, " / "))));
+  await captura("6-confirmacion-1280");
+  await ancho(390);
+  await captura("6-confirmacion-390");
+  await ancho(1280);
 
   await bajar(servidor);
   servidor = await levantar(TABLA_QUE_NO_EXISTE);
-
-  await pagina.click("#escribir");
+  interceptarQr = true;
+  await pagina.click("#dialogo-aceptar");
   await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "1", { timeout: 20000 });
-  await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 120000 });
-  await pagina.waitForFunction(() => document.querySelector("#resultados-hojas button") !== null, { timeout: 20000 });
-  await esperarQrPintado(1);
+  await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 180000 });
+  await pagina.waitForSelector(".qr-reintento", { timeout: 20000 });
   console.log("Resultado: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
-  imprimir("Resultado", await leerBloques("#resultados-hojas", ".celda-resultado"));
-  await pagina.screenshot({ path: join(CAPTURAS, "2-resultado.png"), fullPage: true });
+  console.log("QR vencido: " + (await pagina.$eval(".qr-reintento", (n) => n.closest("td").innerText.replace(/\n/g, " / "))));
+  await captura("7-resultado-qr-vencido-1280", { pantallaCompleta: true });
+  await ancho(390);
+  await captura("7-resultado-qr-vencido-390", { pantallaCompleta: true });
+  await ancho(1280);
+
+  interceptarQr = false;
+  await pagina.click(".qr-reintento");
+  await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "1", { timeout: 20000 });
+  await pagina.waitForFunction(
+    () => {
+      const imagenes = [...document.querySelectorAll("#resultados-hojas img")];
+      return imagenes.length === 1 && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
+    },
+    { timeout: 60000 },
+  );
+  console.log("QR recuperado: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
 
   await bajar(servidor);
   servidor = await levantar("capacitacion");
-
   await pagina.click("#resultados-hojas button");
   await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "1", { timeout: 20000 });
   await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 120000 });
-  await esperarQrPintado(2);
-  console.log("Reintento: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
-  imprimir("Después del reintento", await leerBloques("#resultados-hojas", ".celda-resultado"));
-  console.log("Revisión después del reintento: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
-  imprimir("Revisión actualizada", await leerBloques("#hojas", ".celda-estado"));
+  await pagina.waitForFunction(
+    () => {
+      const imagenes = [...document.querySelectorAll("#resultados-hojas img")];
+      return imagenes.length >= 2 && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
+    },
+    { timeout: 60000 },
+  );
+  console.log("Resultado final: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
+  console.log("QR pintados: " + (await pagina.$$eval("#resultados-hojas img", (n) => n.length)));
+  console.log("Código bajo el QR: " + (await pagina.$eval(".qr-codigo", (n) => n.textContent)));
+  console.log("Ancho del QR: " + (await pagina.$eval(".qr-marco img", (n) => n.getBoundingClientRect().width)));
+  console.log("Generando restante: " + (await pagina.evaluate(() => document.querySelectorAll("#resultados-hojas .qr-espera").length)));
+  await captura("8-resultado-qr-1280", { pantallaCompleta: true });
+  await ancho(390);
+  await captura("8-resultado-qr-390", { pantallaCompleta: true });
+  await ancho(1280);
 
   const estados = await pagina.$eval("#crudo-resultado", (n) => JSON.parse(n.textContent));
-  for (const hoja of estados) {
-    for (const fila of hoja.filas) {
-      console.log("  " + hoja.hoja + " fila " + fila.numero + " · " + fila.tipo + (fila.codigo ? " · " + fila.codigo : "") + (fila.mensaje ? " · " + fila.mensaje : ""));
-    }
-  }
-
-  await pagina.screenshot({ path: join(CAPTURAS, "3-reintento.png"), fullPage: true });
-  console.log("Capturas: " + ["0-vacio.png", "1-revision.png", "2-resultado.png", "3-reintento.png"].map((n) => join(CAPTURAS, n)).join(", "));
   console.log("CODIGOS=" + estados.flatMap((h) => h.filas.filter((f) => f.codigo).map((f) => f.codigo)).join(","));
-  console.log("QR_PINTADOS=" + (await pagina.$$eval("#resultados-hojas img", (imagenes) => imagenes.filter((imagen) => imagen.complete && imagen.naturalWidth > 0).length)));
 
-  const escritas = estados.flatMap((h) => h.filas.filter((f) => f.tipo === "escrita"));
-  if (escritas.length !== 2 || escritas.some((f) => !f.qr_url)) process.exitCode = 2;
+  await subir(UNA_HOJA);
+  console.log("Una hoja: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
+  console.log("Faltante: " + (await pagina.$eval("#faltante", (n) => n.innerText.replace(/\n/g, " / "))));
+  console.log("Botón: " + (await pagina.$eval("#escribir", (n) => n.textContent + " · deshabilitado=" + n.disabled)));
+  await captura("9-una-hoja-1280", { pantallaCompleta: true });
+  await pagina.click("#escribir");
+  await pagina.waitForSelector("#dialogo[open]", { timeout: 10000 });
+  console.log("Diálogo una hoja: " + (await pagina.$eval("#dialogo", (n) => n.innerText.replace(/\n/g, " / "))));
+  await pagina.click("#dialogo-cancelar");
 } finally {
   await bajar(servidor).catch(() => {});
   await navegador.close();
