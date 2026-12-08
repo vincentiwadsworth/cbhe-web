@@ -98,33 +98,31 @@ function bloqueDeHoja(hoja) {
   return bloque;
 }
 
+// La revisión cuenta el estado vigente: una fila escrita deja de ser lista.
 function pintarValidacion() {
   const libro = estado.libro;
   const contenedor = $("hojas");
   contenedor.replaceChildren();
   for (const hoja of libro.hojas) contenedor.append(bloqueDeHoja(hoja));
 
-  let listas = 0;
-  let duplicadas = 0;
-  let invalidas = 0;
+  const cuenta = { lista: 0, escrita: 0, duplicada: 0, error: 0, invalida: 0 };
   for (const hoja of libro.hojas) {
-    for (const fila of hoja.filas) {
-      const actual = estadoDeFila(hoja, fila);
-      if (actual.tipo === "lista") listas += 1;
-      else if (actual.tipo === "duplicada") duplicadas += 1;
-      else if (actual.tipo === "invalida") invalidas += 1;
-    }
+    for (const fila of hoja.filas) cuenta[estadoDeFila(hoja, fila).tipo] += 1;
   }
 
-  $("resumen").textContent =
-    listas + " filas listas" +
-    (duplicadas > 0 ? " · " + duplicadas + (duplicadas === 1 ? " ya cargada" : " ya cargadas") : "") +
-    (invalidas > 0 ? " · " + invalidas + " con problemas" : "");
+  const partes = [];
+  if (cuenta.lista > 0) partes.push(cuenta.lista === 1 ? "1 fila lista" : cuenta.lista + " filas listas");
+  if (cuenta.escrita > 0) partes.push(cuenta.escrita + (cuenta.escrita === 1 ? " escrita" : " escritas"));
+  if (cuenta.error > 0) partes.push(cuenta.error + " con error");
+  if (cuenta.duplicada > 0) partes.push(cuenta.duplicada + (cuenta.duplicada === 1 ? " ya cargada" : " ya cargadas"));
+  if (cuenta.invalida > 0) partes.push(cuenta.invalida + (cuenta.invalida === 1 ? " inválida" : " inválidas"));
+
+  $("resumen").textContent = partes.length > 0 ? partes.join(" · ") : "Sin filas";
   $("crudo").textContent = JSON.stringify(libro, null, 2);
-  $("escribir").textContent = "Escribir " + cuantasFilas(listas);
-  $("escribir").disabled = listas === 0;
+  $("escribir").textContent = "Escribir " + cuantasFilas(cuenta.lista);
+  $("escribir").disabled = estado.enCurso || cuenta.lista === 0;
+  $("escribir").hidden = estado.escritura.size > 0;
   $("validacion").hidden = false;
-  $("resultado").hidden = true;
 }
 
 async function cargarArchivo(archivo) {
@@ -147,6 +145,9 @@ async function cargarArchivo(archivo) {
     estado.libro = libro;
     estado.incluirDuplicados = false;
     $("incluir").checked = false;
+    $("incluir").disabled = false;
+    $("escribir").hidden = false;
+    $("resultado").hidden = true;
     $("mensaje").hidden = true;
     pintarValidacion();
   } catch (error) {
@@ -238,6 +239,7 @@ function bloqueDeResultado(hoja) {
 }
 
 function pintarResultado() {
+  pintarValidacion();
   const contenedor = $("resultados-hojas");
   contenedor.replaceChildren();
   for (const hoja of estado.libro.hojas) contenedor.append(bloqueDeResultado(hoja));

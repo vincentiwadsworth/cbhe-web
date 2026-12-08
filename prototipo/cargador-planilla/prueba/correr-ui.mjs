@@ -75,6 +75,8 @@ await pagina.waitForFunction(
 );
 console.log("Reintento: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
 imprimir("Después del reintento", await leerBloques("#resultados-hojas", 1));
+console.log("Revisión después del reintento: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
+imprimir("Revisión actualizada", await leerBloques("#hojas", 2));
 
 const estados = await pagina.$eval("#crudo-resultado", (n) => JSON.parse(n.textContent));
 for (const hoja of estados) {
