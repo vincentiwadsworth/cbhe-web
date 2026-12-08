@@ -12,7 +12,7 @@ npm install
 npm start          # http://127.0.0.1:4747
 ```
 
-La página entrega la plantilla en **Plantilla .xlsx**: un libro con las dos hojas, los encabezados y las columnas de fecha con formato dd/mm/aaaa.
+La página entrega la plantilla en **Descargar plantilla**: un libro con las dos hojas, los encabezados y las columnas de fecha con formato dd/mm/aaaa.
 
 ## Contrato de la planilla
 
@@ -33,13 +33,13 @@ Nombres de tabla, con sus valores por defecto: `TABLA_CAPACITACION` (`capacitaci
 
 ## Reglas
 
-- Antes de escribir, cada hoja consulta su tabla y marca `ya cargado · <código>` la fila que ya está. La comparación es por nombre + motivo + fecha de emisión (empresa + tipo + fecha en Sellos), sin mayúsculas, acentos ni espacios de más.
-- Las filas ya cargadas no se escriben. El interruptor **Incluir duplicados** las escribe igual; arranca apagado.
-- Cada hoja se escribe y se informa por separado: `Capacitaciones · 3 escritas`, `Sellos · 0 escritas · error: …`.
-- Si una hoja falla, la otra queda escrita. El botón de reintento aparece solo en la hoja que no se escribió y escribe únicamente esas filas.
-- Cada fila queda en uno de cuatro estados: escrita, duplicada, con error o inválida.
+- Antes de escribir, cada hoja consulta su tabla y marca **Ya cargada** la fila que ya está, con su código. La comparación es por nombre + motivo + fecha de emisión (empresa + tipo + fecha en Sellos), sin mayúsculas, acentos ni espacios de más.
+- Las filas ya cargadas no se escriben. La casilla **Incluir ya cargadas** las escribe igual; arranca apagada.
+- Cada hoja se escribe y se informa por separado: `Capacitaciones · 3 escritas`, `Sellos · 0 escritas` con el error de la hoja arriba de su tabla.
+- Si una hoja falla, la otra queda escrita. El botón **Reintentar** aparece solo en la hoja que no se escribió y escribe únicamente esas filas.
+- Cada fila queda en uno de cinco estados: **Lista**, **Escribiendo…**, **Escrita**, **Ya cargada** o **Con problemas**. La escritura rechazada por la base cuenta como **Con error**.
 - Fila con un problema: no se escribe; el resto de la hoja sí.
-- Fila repetida dentro del archivo: la segunda queda duplicada.
+- Fila repetida dentro del archivo: la segunda queda con problemas.
 - Un POST por fila.
 - Después de escribir consulta `codigo` y `qr_url` cada 2 s durante 30 s.
 
@@ -50,6 +50,8 @@ node prueba/armar-planilla.mjs prueba/planilla-prueba.xlsx
 node prueba/correr-ui.mjs prueba/planilla-prueba.xlsx     # requiere PUPPETEER_DESDE
 node prueba/limpiar.mjs CBHE-C-xxxx CBHE-S-yyyy
 ```
+
+El runner deja cuatro capturas en `prueba/capturas`: vacío, revisión, resultado y reintento. Arranca el servidor con `PROTOTIPO_FALLA_ESCRITURA=1` para que la primera hoja falle y aparezca el reintento.
 
 El libro de prueba espera una fila `PROTOTIPO PRUEBA 000` ya cargada en `capacitacion`: la hoja trae la misma fila con otras mayúsculas, un acento y espacios de más.
 

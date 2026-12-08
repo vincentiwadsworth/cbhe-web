@@ -6,10 +6,10 @@ export const HOJAS = {
     tablaPorDefecto: "capacitacion",
     claveDuplicado: ["cursante_nombre", "nombre_capacitacion", "fecha_emision"],
     campos: [
-      { nombre: "cursante_nombre", tipo: "texto", obligatorio: true, alias: ["cursante", "nombre_cursante", "nombre_del_cursante", "alumno"] },
-      { nombre: "nombre_capacitacion", tipo: "texto", obligatorio: false, alias: ["capacitacion", "curso", "nombre_del_curso"] },
-      { nombre: "fecha_emision", tipo: "fecha", obligatorio: true, alias: ["emision", "fecha_de_emision", "fecha"] },
-      { nombre: "fecha_expiracion", tipo: "fecha", obligatorio: false, alias: ["expiracion", "vencimiento", "fecha_de_vencimiento", "fecha_vencimiento"] },
+      { nombre: "cursante_nombre", etiqueta: "Cursante", tipo: "texto", obligatorio: true, alias: ["cursante", "nombre_cursante", "nombre_del_cursante", "alumno"] },
+      { nombre: "nombre_capacitacion", etiqueta: "Capacitación", tipo: "texto", obligatorio: false, alias: ["capacitacion", "curso", "nombre_del_curso"] },
+      { nombre: "fecha_emision", etiqueta: "Emisión", tipo: "fecha", obligatorio: true, alias: ["emision", "fecha_de_emision", "fecha"] },
+      { nombre: "fecha_expiracion", etiqueta: "Expiración", tipo: "fecha", obligatorio: false, alias: ["expiracion", "vencimiento", "fecha_de_vencimiento", "fecha_vencimiento"] },
     ],
   },
   sellos: {
@@ -20,10 +20,10 @@ export const HOJAS = {
     claveDuplicado: ["empresa_nombre", "tipo_certificado", "fecha_emision"],
     valoresPorDefecto: { tipo_certificado: "Sello CBHE" },
     campos: [
-      { nombre: "empresa_nombre", tipo: "texto", obligatorio: true, alias: ["empresa", "nombre_empresa", "razon_social"] },
-      { nombre: "tipo_certificado", tipo: "texto", obligatorio: false, alias: ["tipo", "tipo_de_certificado"] },
-      { nombre: "fecha_emision", tipo: "fecha", obligatorio: true, alias: ["emision", "fecha_de_emision", "fecha"] },
-      { nombre: "fecha_expiracion", tipo: "fecha", obligatorio: false, alias: ["expiracion", "vencimiento", "fecha_de_vencimiento", "fecha_vencimiento"] },
+      { nombre: "empresa_nombre", etiqueta: "Empresa", tipo: "texto", obligatorio: true, alias: ["empresa", "nombre_empresa", "razon_social"] },
+      { nombre: "tipo_certificado", etiqueta: "Tipo", tipo: "texto", obligatorio: false, alias: ["tipo", "tipo_de_certificado"] },
+      { nombre: "fecha_emision", etiqueta: "Emisión", tipo: "fecha", obligatorio: true, alias: ["emision", "fecha_de_emision", "fecha"] },
+      { nombre: "fecha_expiracion", etiqueta: "Expiración", tipo: "fecha", obligatorio: false, alias: ["expiracion", "vencimiento", "fecha_de_vencimiento", "fecha_vencimiento"] },
     ],
   },
 };

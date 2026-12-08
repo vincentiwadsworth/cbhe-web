@@ -22,7 +22,17 @@ export function leerLibro(buffer) {
 
 function leerHoja(libro, nombreHoja, clave, usa1904) {
   const definicion = HOJAS[clave];
-  const base = { clave, etiqueta: definicion.etiqueta, hoja: nombreHoja, tabla: tablaFisica(clave), filas: [], avisos: [], validas: 0, conProblemas: 0 };
+  const base = {
+    clave,
+    etiqueta: definicion.etiqueta,
+    hoja: nombreHoja,
+    tabla: tablaFisica(clave),
+    columnas: definicion.campos.map(({ nombre, etiqueta, tipo }) => ({ nombre, etiqueta, tipo })),
+    filas: [],
+    avisos: [],
+    validas: 0,
+    conProblemas: 0,
+  };
 
   const hoja = libro.Sheets[nombreHoja];
   if (!hoja || !hoja["!ref"]) return { ...base, error: "Hoja vacía." };
@@ -35,10 +45,7 @@ function leerHoja(libro, nombreHoja, clave, usa1904) {
   crudo[0].forEach((texto, indice) => {
     if (texto === null || texto === undefined || String(texto).trim() === "") return;
     const claveColumna = normalizarEncabezado(texto);
-    if (COLUMNAS_DEL_SISTEMA.includes(claveColumna)) {
-      ignoradas.push(claveColumna);
-      return;
-    }
+    if (COLUMNAS_DEL_SISTEMA.includes(claveColumna)) return;
     const campo = campoParaEncabezado(clave, texto);
     if (campo) columnas.push({ indice, campo });
     else ignoradas.push(String(texto).trim());
@@ -46,11 +53,11 @@ function leerHoja(libro, nombreHoja, clave, usa1904) {
 
   const faltantes = definicion.campos.filter((campo) => campo.obligatorio && !columnas.some((columna) => columna.campo.nombre === campo.nombre));
   if (faltantes.length > 0) {
-    return { ...base, error: "Falta la columna " + faltantes.map((campo) => campo.nombre).join(", ") + "." };
+    return { ...base, error: "Falta la columna " + faltantes.map((campo) => campo.etiqueta).join(", ") + "." };
   }
 
   const avisos = [];
-  if (ignoradas.length > 0) avisos.push("Ignoradas: " + ignoradas.join(", "));
+  if (ignoradas.length > 0) avisos.push("Columnas sin usar: " + ignoradas.join(", "));
 
   const filas = [];
   const vistos = new Map();
@@ -70,7 +77,9 @@ function leerHoja(libro, nombreHoja, clave, usa1904) {
       if (campo.tipo === "fecha") {
         const conversion = convertirFecha(valor, usa1904);
         if (!conversion.ok) {
-          if (campo.obligatorio || (valor !== null && valor !== undefined && String(valor).trim() !== "")) problemas.push(campo.nombre + " " + conversion.motivo);
+          if (campo.obligatorio || (valor !== null && valor !== undefined && String(valor).trim() !== "")) {
+            problemas.push(conversion.motivo === "vacía" ? "Falta " + campo.etiqueta.toLowerCase() : campo.etiqueta + " no es una fecha válida");
+          }
           continue;
         }
         fechas[campo.nombre] = conversion.fecha;
@@ -79,20 +88,20 @@ function leerHoja(libro, nombreHoja, clave, usa1904) {
       }
       const texto = valor === null || valor === undefined ? "" : String(valor).trim();
       if (texto === "") {
-        if (campo.obligatorio) problemas.push(campo.nombre + " vacío");
+        if (campo.obligatorio) problemas.push("Falta " + campo.etiqueta.toLowerCase());
         continue;
       }
-      if (texto.length > MAX_LARGO_TEXTO) problemas.push(campo.nombre + " supera " + MAX_LARGO_TEXTO + " caracteres");
+      if (texto.length > MAX_LARGO_TEXTO) problemas.push(campo.etiqueta + " supera los " + MAX_LARGO_TEXTO + " caracteres");
       datos[campo.nombre] = texto;
     }
 
     if (fechas.fecha_emision && fechas.fecha_expiracion && fechas.fecha_expiracion < fechas.fecha_emision) {
-      problemas.push("fecha_expiracion anterior a " + aDDMMYYYY(fechas.fecha_emision));
+      problemas.push("Expiración anterior a la emisión (" + aDDMMYYYY(fechas.fecha_emision) + ")");
     }
 
     if (problemas.length === 0) {
       const firma = JSON.stringify(datos);
-      if (vistos.has(firma)) problemas.push("duplicada de la fila " + vistos.get(firma));
+      if (vistos.has(firma)) problemas.push("Misma fila que la " + vistos.get(firma));
       else vistos.set(firma, numero);
     }
 

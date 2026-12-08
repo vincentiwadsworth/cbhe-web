@@ -23,18 +23,21 @@ const pagina = await navegador.newPage();
 await pagina.setViewport({ width: 1100, height: 900 });
 await pagina.goto(URL_BASE, { waitUntil: "networkidle0" });
 
-const leerBloques = (selector, indiceEstado) =>
+// Cada bloque de hoja: título, número y estado de cada fila, y el botón que ofrece.
+const leerBloques = (selector, celda) =>
   pagina.$$eval(
     selector + " .hoja",
-    (bloques, indice) =>
+    (bloques, clase) =>
       bloques.map((bloque) => ({
-        titulo: bloque.querySelector("h3").textContent,
-        filas: [...bloque.querySelectorAll("tr")]
-          .slice(1)
-          .map((tr) => "fila " + tr.children[0].innerText + " · " + tr.children[indice].innerText.replace(/\n/g, " / ")),
+        titulo: bloque.querySelector("h3")?.textContent ?? "",
+        filas: [...bloque.querySelectorAll("tbody tr")].map((tr) => {
+          const numero = tr.querySelector(".celda-numero")?.innerText ?? "";
+          const texto = tr.querySelector(clase)?.innerText ?? "";
+          return "fila " + numero + " · " + texto.replace(/\n/g, " / ");
+        }),
         boton: bloque.querySelector("button")?.textContent ?? null,
       })),
-    indiceEstado,
+    celda,
   );
 
 const imprimir = (titulo, bloques) => {
@@ -46,11 +49,14 @@ const imprimir = (titulo, bloques) => {
   }
 };
 
-console.log("Salud: " + (await pagina.$eval("#salud", (n) => n.textContent)));
+console.log("Salud: " + (await pagina.$eval("#salud-texto", (n) => n.textContent)));
+console.log("Vacío: " + (await pagina.$eval("#zona", (n) => n.innerText.replace(/\n/g, " · "))));
+await pagina.screenshot({ path: join(CAPTURAS, "0-vacio.png"), fullPage: true });
+
 await (await pagina.$("#archivo")).uploadFile(PLANILLA);
 await pagina.waitForSelector("#validacion:not([hidden])", { timeout: 20000 });
 console.log("Resumen: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
-imprimir("Revisión", await leerBloques("#hojas", 2));
+imprimir("Revisión", await leerBloques("#hojas", ".celda-estado"));
 console.log("Botón: " + (await pagina.$eval("#escribir", (n) => n.textContent)));
 await pagina.screenshot({ path: join(CAPTURAS, "1-revision.png"), fullPage: true });
 
@@ -59,7 +65,7 @@ await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === 
 await pagina.waitForFunction(() => document.documentElement.dataset.enCurso === "0", { timeout: 120000 });
 await pagina.waitForFunction(() => document.querySelector("#resultados-hojas button") !== null, { timeout: 20000 });
 console.log("Resultado: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
-imprimir("Resultado", await leerBloques("#resultados-hojas", 1));
+imprimir("Resultado", await leerBloques("#resultados-hojas", ".celda-resultado"));
 await pagina.screenshot({ path: join(CAPTURAS, "2-resultado.png"), fullPage: true });
 
 await pagina.click("#resultados-hojas button");
@@ -74,9 +80,9 @@ await pagina.waitForFunction(
   "#resultados-hojas img",
 );
 console.log("Reintento: " + (await pagina.$eval("#resumen-resultado", (n) => n.textContent)));
-imprimir("Después del reintento", await leerBloques("#resultados-hojas", 1));
+imprimir("Después del reintento", await leerBloques("#resultados-hojas", ".celda-resultado"));
 console.log("Revisión después del reintento: " + (await pagina.$eval("#resumen", (n) => n.textContent)));
-imprimir("Revisión actualizada", await leerBloques("#hojas", 2));
+imprimir("Revisión actualizada", await leerBloques("#hojas", ".celda-estado"));
 
 const estados = await pagina.$eval("#crudo-resultado", (n) => JSON.parse(n.textContent));
 for (const hoja of estados) {
@@ -86,7 +92,7 @@ for (const hoja of estados) {
 }
 
 await pagina.screenshot({ path: join(CAPTURAS, "3-reintento.png"), fullPage: true });
-console.log("Capturas: " + join(CAPTURAS, "1-revision.png") + ", " + join(CAPTURAS, "2-resultado.png") + ", " + join(CAPTURAS, "3-reintento.png"));
+console.log("Capturas: " + ["0-vacio.png", "1-revision.png", "2-resultado.png", "3-reintento.png"].map((n) => join(CAPTURAS, n)).join(", "));
 console.log("CODIGOS=" + estados.flatMap((h) => h.filas.filter((f) => f.codigo).map((f) => f.codigo)).join(","));
 console.log("QR_PINTADOS=" + (await pagina.$$eval("#resultados-hojas img", (n) => n.length)));
 

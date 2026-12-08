@@ -3,53 +3,97 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Prototipo — Cargador de planillas</title>
+    <meta name="color-scheme" content="light" />
+    <title>Cargar certificados · CBHE</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="estilos.css" />
   </head>
   <body>
-    <header>
-      <p class="marca">PROTOTIPO · no es la herramienta final</p>
-      <h1>Cargar certificados desde Excel</h1>
-      <p id="salud" class="salud">Supabase: …</p>
+    <header class="cabecera">
+      <h1>Cargar certificados</h1>
+      <p id="salud" class="salud" role="status">
+        <span class="salud-punto" aria-hidden="true"></span>
+        <span id="salud-texto">Comprobando base…</span>
+      </p>
     </header>
 
     <main>
-      <section class="bloque">
-        <div class="fila-encabezado">
-          <h2>Planilla</h2>
-          <a href="/api/plantilla.xlsx" download="planilla-certificados.xlsx">Plantilla .xlsx</a>
+      <section class="panel" id="panel-planilla" aria-labelledby="t-planilla">
+        <div class="panel-cabecera">
+          <h2 id="t-planilla">Planilla</h2>
+          <a class="enlace" href="/api/plantilla.xlsx" download="planilla-certificados.xlsx">
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg>
+            Descargar plantilla
+          </a>
         </div>
-        <div id="zona" class="zona" tabindex="0" role="button">
-          <strong>Arrastrá el .xlsx</strong> o hacé clic
-          <input id="archivo" type="file" accept=".xlsx,.xls" hidden />
+
+        <div id="preparacion">
+          <button type="button" id="zona" class="zona">
+            <span class="zona-icono" aria-hidden="true">
+              <svg class="icono" viewBox="0 0 24 24"><path d="M12 16V5m0 0 4 4m-4-4L8 9"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            </span>
+            <span class="zona-titulo" id="zona-titulo">Arrastra la planilla .xlsx o haz clic</span>
+            <span class="zona-ayuda" id="zona-ayuda">Máximo 20 MB</span>
+          </button>
+
+          <div id="mensaje" class="alerta" role="alert" hidden>
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+            <span id="mensaje-texto"></span>
+          </div>
+
+          <dl class="contrato">
+            <div><dt>Capacitaciones</dt><dd>Cursante · Capacitación · Emisión · Expiración</dd></div>
+            <div><dt>Sellos</dt><dd>Empresa · Tipo · Emisión · Expiración</dd></div>
+          </dl>
         </div>
-        <p id="mensaje" class="mensaje" hidden></p>
+
+        <div id="archivo-cargado" class="archivo" hidden>
+          <svg class="icono archivo-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+          <span class="archivo-datos">
+            <span class="archivo-nombre" id="archivo-nombre"></span>
+            <span class="archivo-meta" id="archivo-meta"></span>
+          </span>
+          <button type="button" class="boton boton-secundario" id="cambiar">Cambiar archivo</button>
+        </div>
+
+        <input id="archivo" type="file" accept=".xlsx,.xls" hidden />
       </section>
 
-      <section id="validacion" class="bloque" hidden>
-        <div class="fila-encabezado">
-          <h2>Revisión</h2>
-          <label class="interruptor"><input id="incluir" type="checkbox" /> Incluir duplicados</label>
+      <section class="panel" id="validacion" aria-labelledby="t-revision" hidden>
+        <div class="panel-cabecera">
+          <div class="panel-titulo">
+            <h2 id="t-revision" tabindex="-1">Revisión</h2>
+            <p id="resumen" class="resumen"></p>
+          </div>
         </div>
-        <p id="resumen" class="resumen"></p>
-        <div id="hojas"></div>
-        <button id="escribir" type="button"></button>
-        <details>
-          <summary>Estado (JSON)</summary>
-          <pre id="crudo"></pre>
-        </details>
+        <div id="hojas" class="hojas"></div>
+        <div class="acciones">
+          <label class="opcion" for="incluir">
+            <input id="incluir" type="checkbox" />
+            <span>Incluir ya cargadas</span>
+          </label>
+          <button id="escribir" class="boton boton-primario" type="button"></button>
+        </div>
+        <pre id="crudo" hidden></pre>
       </section>
 
-      <section id="resultado" class="bloque" hidden>
-        <h2>Resultado</h2>
-        <p id="resumen-resultado" class="resumen"></p>
-        <div id="resultados-hojas"></div>
-        <details>
-          <summary>Estado (JSON)</summary>
-          <pre id="crudo-resultado"></pre>
-        </details>
+      <section class="panel" id="resultado" aria-labelledby="t-resultado" hidden>
+        <div class="panel-cabecera">
+          <div class="panel-titulo">
+            <h2 id="t-resultado" tabindex="-1">Resultado</h2>
+            <p id="resumen-resultado" class="resumen"></p>
+          </div>
+          <div class="progreso" id="progreso" role="status" hidden>
+            <span class="progreso-barra"><span id="progreso-valor"></span></span>
+            <span class="progreso-texto" id="progreso-texto"></span>
+          </div>
+        </div>
+        <div id="resultados-hojas" class="hojas"></div>
+        <pre id="crudo-resultado" hidden></pre>
       </section>
     </main>
+
+    <footer class="pie">Prototipo local · no es la herramienta final</footer>
 
     <script src="app.js"></script>
   </body>

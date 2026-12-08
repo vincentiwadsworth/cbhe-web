@@ -123,7 +123,7 @@ const servidor = createServer(async (req, res) => {
             const existentes = await filasExistentes(entorno, hoja.tabla, HOJAS[hoja.clave].claveDuplicado);
             marcarDuplicados(hoja, existentes);
           } catch (error) {
-            hoja.error = "Duplicados: " + (error instanceof Error ? error.message : String(error));
+            hoja.error = "No se pudieron leer los duplicados: " + (error instanceof Error ? error.message : String(error));
           }
         }
       }
