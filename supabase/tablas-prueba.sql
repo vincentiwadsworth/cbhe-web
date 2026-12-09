@@ -38,3 +38,12 @@ create trigger trg_sello_test_qr
   for each row execute function public.generar_qr_copia();
 
 grant all on public.capacitacion_test, public.sello_test to service_role;
+
+-- Las copias se leen con la clave publishable para marcar duplicadas y mostrar el QR.
+drop policy if exists anon_select_capacitacion_test on public.capacitacion_test;
+create policy anon_select_capacitacion_test
+  on public.capacitacion_test for select to anon using (true);
+
+drop policy if exists anon_select_sello_test on public.sello_test;
+create policy anon_select_sello_test
+  on public.sello_test for select to anon using (true);
