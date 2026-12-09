@@ -147,7 +147,7 @@ button, input { font: inherit; }
 .alerta-texto { overflow-wrap: anywhere; }
 .alerta-accion { margin-top: 0.375rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
-.acciones { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.25rem -1.5rem -1.5rem; padding: 0.875rem 1.5rem; border-top: 1px solid var(--borde); border-radius: 0 0 var(--radio-tarjeta) var(--radio-tarjeta); background: var(--superficie); }
+.acciones { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.25rem -1.5rem -1.5rem; padding: 0.875rem 1.5rem; border-top: 1px solid var(--borde); border-radius: 0 0 var(--radio-tarjeta) var(--radio-tarjeta); background: var(--superficie); }
 .acciones-datos { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; min-width: 0; }
 .acciones-botones { display: flex; align-items: center; gap: 0.5rem; }
 
@@ -238,6 +238,7 @@ button, input { font: inherit; }
               </label>
             </div>
             <div class="acciones-botones">
+              <button id="zip" class="boton boton-primario" type="button" hidden>Descargar QR (ZIP)</button>
               <button id="reintentar" class="boton boton-secundario" type="button" hidden></button>
               <button id="escribir" class="boton boton-primario" type="button" disabled>Emitir QR</button>
             </div>
@@ -330,6 +331,7 @@ const estado = {
   incluirDuplicados: false,
   emision: new Map(),
   enCurso: false,
+  armandoZip: false,
   fase: "elegir",
   progreso: { hechas: 0, total: 0 },
   qrVencidos: new Set(),
@@ -959,6 +961,11 @@ function pintarAcciones() {
   const cambiar = $("cambiar");
   cambiar.disabled = enCurso;
 
+  const escritas = libro ? pares.filter(({ hoja, fila }) => estadoDeFila(hoja, fila).tipo === "escrita") : [];
+  const zip = $("zip");
+  zip.hidden = !libro || !resultado || escritas.length === 0 || escritas.some(({ hoja, fila }) => !estadoDeFila(hoja, fila).qr_url);
+  zip.disabled = enCurso || estado.armandoZip;
+
   const reintentar = $("reintentar");
   reintentar.textContent = "Reintentar " + errores;
   reintentar.disabled = enCurso;
@@ -1106,6 +1113,137 @@ async function reintentarQr() {
   pintar();
 }
 
+/* ZIP: los PNG se empaquetan en la página, sin compresión, porque el archivo abre por file://. */
+
+const TABLA_CRC = (() => {
+  const tabla = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let valor = n;
+    for (let paso = 0; paso < 8; paso++) valor = valor & 1 ? 0xedb88320 ^ (valor >>> 1) : valor >>> 1;
+    tabla[n] = valor >>> 0;
+  }
+  return tabla;
+})();
+
+function crc32(datos) {
+  let valor = 0xffffffff;
+  for (const byte of datos) valor = TABLA_CRC[(valor ^ byte) & 0xff] ^ (valor >>> 8);
+  return (valor ^ 0xffffffff) >>> 0;
+}
+
+function empaquetarZip(archivos) {
+  const codificador = new TextEncoder();
+  const ahora = new Date();
+  const hora = (ahora.getHours() << 11) | (ahora.getMinutes() << 5) | Math.floor(ahora.getSeconds() / 2);
+  const fecha = ((ahora.getFullYear() - 1980) << 9) | ((ahora.getMonth() + 1) << 5) | ahora.getDate();
+  const locales = [];
+  const centrales = [];
+  let offset = 0;
+
+  for (const archivo of archivos) {
+    const nombre = codificador.encode(archivo.nombre);
+    const crc = crc32(archivo.datos);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);
+    local.setUint16(8, 0, true);
+    local.setUint16(10, hora, true);
+    local.setUint16(12, fecha, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, archivo.datos.length, true);
+    local.setUint32(22, archivo.datos.length, true);
+    local.setUint16(26, nombre.length, true);
+    local.setUint16(28, 0, true);
+    locales.push(new Uint8Array(local.buffer), nombre, archivo.datos);
+
+    const central = new DataView(new ArrayBuffer(46));
+    central.setUint32(0, 0x02014b50, true);
+    central.setUint16(4, 20, true);
+    central.setUint16(6, 20, true);
+    central.setUint16(8, 0x0800, true);
+    central.setUint16(10, 0, true);
+    central.setUint16(12, hora, true);
+    central.setUint16(14, fecha, true);
+    central.setUint32(16, crc, true);
+    central.setUint32(20, archivo.datos.length, true);
+    central.setUint32(24, archivo.datos.length, true);
+    central.setUint16(28, nombre.length, true);
+    central.setUint16(30, 0, true);
+    central.setUint16(32, 0, true);
+    central.setUint16(34, 0, true);
+    central.setUint16(36, 0, true);
+    central.setUint32(38, 0, true);
+    central.setUint32(42, offset, true);
+    centrales.push(new Uint8Array(central.buffer), nombre);
+    offset += 30 + nombre.length + archivo.datos.length;
+  }
+
+  const largoCentral = centrales.reduce((total, parte) => total + parte.length, 0);
+  const fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true);
+  fin.setUint16(8, archivos.length, true);
+  fin.setUint16(10, archivos.length, true);
+  fin.setUint32(12, largoCentral, true);
+  fin.setUint32(16, offset, true);
+  return new Blob([...locales, ...centrales, new Uint8Array(fin.buffer)], { type: "application/zip" });
+}
+
+function nombreBaseDe(hoja, fila) {
+  const definicion = HOJAS[hoja.clave];
+  const principal = String(fila.datos[definicion.principal] ?? "").trim();
+  const detalle = String(valorEfectivo(hoja.clave, definicion.detalle, fila.datos) ?? "").trim();
+  const emision = String(fila.datos.fecha_emision ?? "").trim();
+  return [principal, detalle, emision].filter((parte) => parte !== "").join(" - ").replace(/[\\/:*?"<>|]/g, "-").slice(0, 60).trim();
+}
+
+function nombresDeQr() {
+  const usados = new Map();
+  const archivos = [];
+  for (const hoja of estado.libro.hojas) {
+    for (const fila of hoja.filas) {
+      const actual = estadoDeFila(hoja, fila);
+      if (actual.tipo !== "escrita" || !actual.qr_url) continue;
+      const base = nombreBaseDe(hoja, fila);
+      const clave = base.toLowerCase();
+      const repeticion = (usados.get(clave) ?? 0) + 1;
+      usados.set(clave, repeticion);
+      archivos.push({ nombre: (repeticion === 1 ? base : base + " (" + repeticion + ")") + ".png", url: actual.qr_url });
+    }
+  }
+  return archivos;
+}
+
+async function descargarZip() {
+  if (!estado.libro || estado.armandoZip) return;
+  const archivos = nombresDeQr();
+  if (archivos.length === 0) return;
+  estado.armandoZip = true;
+  $("zip").disabled = true;
+  $("zip").textContent = "Armando ZIP…";
+  try {
+    const partes = [];
+    for (const archivo of archivos) {
+      const respuesta = await fetch(archivo.url, { signal: AbortSignal.timeout(TIEMPO_LECTURA_MS) });
+      if (!respuesta.ok) throw new Error("HTTP " + respuesta.status + " · " + archivo.nombre);
+      partes.push({ nombre: archivo.nombre, datos: new Uint8Array(await respuesta.arrayBuffer()) });
+    }
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(empaquetarZip(partes));
+    enlace.download = "qr-certificados.zip";
+    document.body.append(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+  } catch (error) {
+    mostrarMensaje("No se pudieron descargar los QR: " + error.message, false);
+  } finally {
+    estado.armandoZip = false;
+    $("zip").textContent = "Descargar QR (ZIP)";
+    pintarAcciones();
+  }
+}
+
 /* Carga del archivo */
 
 function esPlanilla(archivo) {
@@ -1216,6 +1354,7 @@ $("incluir").addEventListener("change", (evento) => {
 });
 $("escribir").addEventListener("click", escribirTodo);
 $("reintentar").addEventListener("click", reintentarPendientes);
+$("zip").addEventListener("click", descargarZip);
 
 const zona = $("zona");
 let arrastres = 0;

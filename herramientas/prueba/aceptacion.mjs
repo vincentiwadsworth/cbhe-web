@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { REPO, HERRAMIENTA, leerEnv, verificarEnv, armarLibro, serialDesdeFecha, crearAdmin, cargarSheetJS } from "./libreria.mjs";
+import { REPO, HERRAMIENTA, leerEnv, verificarEnv, armarLibro, serialDesdeFecha, crearAdmin, cargarSheetJS, leerZip } from "./libreria.mjs";
 
 const CAPTURAS = join(import.meta.dirname, "capturas");
 const RAIZ_TEMPORAL = join(process.env.TEMP, "cargador-planilla-prueba");
@@ -89,14 +89,31 @@ function armarLibros() {
     Sellos: [ENCABEZADO_SELLOS, [sello("TRES"), "Sello CBHE", "2026-09-02", null]],
   });
 
+  const largoCursante = "CURSANTE ZIP " + SUFIJO + " " + "A".repeat(64);
+  const zip = armarLibro({
+    Capacitaciones: [
+      ENCABEZADO_CAPACITACIONES,
+      ["CURSANTE ZIP " + SUFIJO + " UNO", "Uso de extintores", "2026-10-01", null],
+      [largoCursante + " UNO", "Curso largo", "2026-10-03", null],
+      [largoCursante + " DOS", "Curso largo", "2026-10-03", null],
+    ],
+    Sellos: [
+      ENCABEZADO_SELLOS,
+      ["EMPRESA ZIP " + SUFIJO + " UNO", "Sello CBHE", "2026-10-02", null],
+      ["ZIP:Empresa Ñandú/" + SUFIJO + "*?", 'Sello "Especial"', "2026-10-04", null],
+    ],
+  });
+
   const rutas = {
     dosHojas: join(LIBROS, "dos-hojas.xlsx"),
     hojaInvalida: join(LIBROS, "hoja-invalida.xlsx"),
     reintento: join(LIBROS, "reintento.xlsx"),
+    zip: join(LIBROS, "zip.xlsx"),
   };
   writeFileSync(rutas.dosHojas, dosHojas);
   writeFileSync(rutas.hojaInvalida, hojaInvalida);
   writeFileSync(rutas.reintento, reintento);
+  writeFileSync(rutas.zip, zip);
   return rutas;
 }
 
@@ -343,7 +360,38 @@ try {
   dato("Línea: " + (await textoLinea()));
   await captura("e-reintento");
 
-  paso("F · Limpieza de las filas de prueba");
+  paso("F · El ZIP baja un PNG por fila emitida con su nombre");
+  await elegirLibro(rutas.zip);
+  comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 5 QR", "la planilla del ZIP cuenta cinco filas por emitir");
+  await emitir();
+  await esperarQr(5);
+  comprobar((await textoTabla()).filter((fila) => fila.includes("Emitida")).length === 5, "las cinco filas se emitieron");
+  const botonZip = pagina.getByRole("button", { name: "Descargar QR (ZIP)" });
+  comprobar(await botonZip.isVisible(), "el botón del ZIP aparece con las filas emitidas");
+  await captura("f-resultado-zip");
+  const [descargaZip] = await Promise.all([pagina.waitForEvent("download"), botonZip.click()]);
+  comprobar(descargaZip.suggestedFilename() === "qr-certificados.zip", "el ZIP baja con su nombre");
+  const rutaZip = join(LIBROS, "qr.zip");
+  await descargaZip.saveAs(rutaZip);
+  const entradas = leerZip(readFileSync(rutaZip));
+  const nombres = entradas.map((entrada) => entrada.nombre);
+  dato("Nombres: " + nombres.join(" · "));
+  comprobar(entradas.length === 5, "el ZIP trae un PNG por fila emitida");
+  const firmaPng = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+  comprobar(entradas.every((entrada) => entrada.datos.subarray(0, 4).equals(firmaPng)), "cada entrada es un PNG");
+  comprobar(nombres.includes("CURSANTE ZIP " + SUFIJO + " UNO - Uso de extintores - 2026-10-01.png"), "el nombre de la capacitación lleva cursante, curso y fecha");
+  comprobar(nombres.includes("EMPRESA ZIP " + SUFIJO + " UNO - Sello CBHE - 2026-10-02.png"), "el nombre del sello lleva empresa, tipo y fecha");
+  const colision = nombres.filter((nombre) => nombre.startsWith("CURSANTE ZIP " + SUFIJO + " A"));
+  const tallos = colision.map((nombre) => nombre.replace(/ \(2\)\.png$/, ".png"));
+  comprobar(colision.length === 2 && tallos[0] === tallos[1] && colision.some((nombre) => nombre.endsWith(" (2).png")), "dos filas con el mismo nombre generan archivos distintos");
+  comprobar(new Set(nombres).size === nombres.length, "no hay dos archivos con el mismo nombre");
+  const invalido = nombres.find((nombre) => nombre.includes("Ñandú") && nombre.includes("2026-10-04"));
+  comprobar(Boolean(invalido), "el nombre con caracteres inválidos se descarga");
+  comprobar(!/[\\/:*?"<>|]/.test(invalido), "el nombre no conserva caracteres inválidos de Windows");
+  comprobar(invalido.includes("Empresa") && invalido.includes("Especial"), "el nombre conserva la empresa y el tipo");
+  comprobar((await pagina.locator(".banda-texto").innerText()).trim() === "Versión de prueba: estos QR no verifican en el sitio", "la banda de prueba sigue visible con el ZIP");
+
+  paso("G · Limpieza de las filas de prueba");
   const borradas = await limpiarCopias();
   dato("Borradas: " + tablas.capacitacion + " " + borradas.capacitacion + " · " + tablas.sello + " " + borradas.sello);
 
@@ -361,7 +409,8 @@ try {
     "c) emisión con código y QR en la misma tabla · c-emision.png",
     "d) fila inválida con su causa y el resto emitido · d-invalida.png · d-resultado.png",
     "e) hoja fallida y reintento solo de lo pendiente · e-fallida.png · e-reintento.png",
-    "f) copias vacías · " + tablas.capacitacion + " " + quedan.capacitacion + " · " + tablas.sello + " " + quedan.sello,
+    "f) ZIP con un PNG por fila, nombres por persona o empresa y colisiones · f-resultado-zip.png",
+    "g) copias vacías · " + tablas.capacitacion + " " + quedan.capacitacion + " · " + tablas.sello + " " + quedan.sello,
   ]) {
     console.log("   " + linea);
   }

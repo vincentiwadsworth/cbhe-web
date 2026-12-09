@@ -51,6 +51,39 @@ export function armarLibro(hojas) {
   return XLSX.write(libro, { type: "buffer", bookType: "xlsx" });
 }
 
+// Lector mínimo de ZIP: recorre el directorio central y devuelve nombre y bytes de cada entrada almacenada.
+export function leerZip(datos) {
+  const buffer = Buffer.from(datos);
+  let fin = -1;
+  for (let i = buffer.length - 22; i >= 0; i--) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
+      fin = i;
+      break;
+    }
+  }
+  if (fin === -1) throw new Error("El archivo no es un ZIP.");
+  const total = buffer.readUInt16LE(fin + 10);
+  let offset = buffer.readUInt32LE(fin + 16);
+  const entradas = [];
+  for (let n = 0; n < total; n++) {
+    if (buffer.readUInt32LE(offset) !== 0x02014b50) throw new Error("Directorio central inválido.");
+    const metodo = buffer.readUInt16LE(offset + 10);
+    const tamano = buffer.readUInt32LE(offset + 20);
+    const largo = buffer.readUInt16LE(offset + 28);
+    const extra = buffer.readUInt16LE(offset + 30);
+    const comentario = buffer.readUInt16LE(offset + 32);
+    const inicio = buffer.readUInt32LE(offset + 42);
+    const nombre = buffer.subarray(offset + 46, offset + 46 + largo).toString("utf8");
+    if (metodo !== 0) throw new Error("El ZIP usa compresión; el lector sólo lee entradas almacenadas.");
+    const largoLocal = buffer.readUInt16LE(inicio + 26);
+    const extraLocal = buffer.readUInt16LE(inicio + 28);
+    const desde = inicio + 30 + largoLocal + extraLocal;
+    entradas.push({ nombre, metodo, datos: buffer.subarray(desde, desde + tamano) });
+    offset += 46 + largo + extra + comentario;
+  }
+  return entradas;
+}
+
 export function crearAdmin(env) {
   const base = env.VITE_SUPABASE_URL.replace(/\/$/, "");
   const clave = env.SUPABASE_SECRET_KEY;
