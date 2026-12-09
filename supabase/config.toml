@@ -1,0 +1,4 @@
+project_id = "tczyzrlqrbjhskkocmia"
+
+[functions.emitir-planilla]
+verify_jwt = false

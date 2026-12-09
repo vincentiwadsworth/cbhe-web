@@ -65,7 +65,7 @@ function cabecerasCors(req: Request): Record<string, string> {
   const origen = req.headers.get("origin") ?? "";
   const cabeceras: Record<string, string> = {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, apikey, Authorization",
     "Vary": "Origin",
   };
   if (ORIGENES_PERMITIDOS.includes(origen)) {
