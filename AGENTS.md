@@ -99,8 +99,8 @@
 - **No usar views `*_input`**: Supabase Studio no ofrece acción de insert en views, solo en tablas. Las views creadas en la migration 003 fueron eliminadas en la migration 006.
 
 ### Verb convention (docs y código)
-- **Emitir**: acción humana. El operador emite un certificado INSERTando una fila en `capacitacion` o `sello` desde Supabase Studio. La emisión es manual.
-- **Generar**: acción automática del sistema. El QR se genera vía trigger `pg_net` → Edge Function `generate-qr` → Storage bucket → `UPDATE qr_url`. Cero intervención humana.
+- **Emitir**: acción humana. El operador emite los QR de los certificados que carga: una planilla en el cargador o una fila en `capacitacion` o `sello` desde Supabase Studio.
+- **Generar**: acción automática del sistema. El código lo genera la base y la imagen del QR la genera `generate-qr` vía trigger `pg_net` → Storage bucket → `UPDATE qr_url`.
 - **Verificar**: acción del público. Escanea QR → landing `/certificados/?c=CODIGO` consulta la DB vía `anon SELECT` y muestra los datos. Solo lectura.
 
 ## Design System

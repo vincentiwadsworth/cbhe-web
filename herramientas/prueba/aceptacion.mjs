@@ -36,7 +36,7 @@ async function cargarPlaywright() {
   if (process.env.PLAYWRIGHT_DESDE) candidatos.push(process.env.PLAYWRIGHT_DESDE);
   candidatos.push(join(import.meta.dirname, "package.json"));
   try {
-    const global = execFileSync(process.platform === "win32" ? "npm" : "npm", ["root", "-g"], { encoding: "utf8", shell: true }).trim();
+    const global = execFileSync("npm", ["root", "-g"], { encoding: "utf8", shell: true }).trim();
     candidatos.push(join(global, "@playwright", "cli", "node_modules", "playwright", "package.json"));
     candidatos.push(join(global, "playwright", "package.json"));
   } catch {
@@ -107,9 +107,22 @@ const rutas = armarLibros();
 const admin = crearAdmin(env);
 const base = env.VITE_SUPABASE_URL.replace(/\/$/, "");
 
+/** Borra lo que la corrida dejó en las copias; también corre cuando un paso falla. */
+async function limpiarCopias() {
+  const cap = await admin.listar(tablas.capacitacion, "codigo,cursante_nombre").catch(() => []);
+  const sel = await admin.listar(tablas.sello, "codigo,empresa_nombre").catch(() => []);
+  const codigosCap = cap.filter((fila) => String(fila.cursante_nombre ?? "").includes(SUFIJO)).map((fila) => fila.codigo);
+  const codigosSel = sel.filter((fila) => String(fila.empresa_nombre ?? "").includes(SUFIJO)).map((fila) => fila.codigo);
+  if (codigosCap.length > 0) await admin.borrar(tablas.capacitacion, codigosCap).catch(() => []);
+  if (codigosSel.length > 0) await admin.borrar(tablas.sello, codigosSel).catch(() => []);
+  await admin.borrarPngs([...codigosCap, ...codigosSel]).catch(() => null);
+  return { capacitacion: codigosCap.length, sello: codigosSel.length };
+}
+
 const tablas = (await (await fetch(base + "/functions/v1/emitir-planilla")).json()).tablas;
 paso("Tablas que anuncia la función");
 dato(JSON.stringify(tablas));
+comprobar(Object.values(tablas).every((nombre) => nombre.endsWith("_test")), "la función escribe en las copias");
 
 const inicial = {
   capacitacion: (await admin.listar(tablas.capacitacion, "codigo")).length,
@@ -334,14 +347,8 @@ try {
   await captura("e-reintento");
 
   paso("F · Limpieza de las filas de prueba");
-  const capFinal = await admin.listar(tablas.capacitacion, "codigo,cursante_nombre");
-  const selFinal = await admin.listar(tablas.sello, "codigo,empresa_nombre");
-  const codigosCap = capFinal.filter((fila) => String(fila.cursante_nombre ?? "").includes(SUFIJO)).map((fila) => fila.codigo);
-  const codigosSel = selFinal.filter((fila) => String(fila.empresa_nombre ?? "").includes(SUFIJO)).map((fila) => fila.codigo);
-  const borradasCap = await admin.borrar(tablas.capacitacion, codigosCap);
-  const borradasSel = await admin.borrar(tablas.sello, codigosSel);
-  dato("Borradas: " + tablas.capacitacion + " " + borradasCap.length + " · " + tablas.sello + " " + borradasSel.length);
-  await admin.borrarPngs([...codigosCap, ...codigosSel]);
+  const borradas = await limpiarCopias();
+  dato("Borradas: " + tablas.capacitacion + " " + borradas.capacitacion + " · " + tablas.sello + " " + borradas.sello);
 
   const quedan = {
     capacitacion: (await admin.listar(tablas.capacitacion, "codigo")).length,
@@ -363,6 +370,7 @@ try {
   }
   if (erroresDePagina.length > 0) throw new Error("La página lanzó errores: " + erroresDePagina.join(" | "));
 } finally {
+  await limpiarCopias();
   await navegador.close();
 }
 

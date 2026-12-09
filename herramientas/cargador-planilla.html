@@ -329,7 +329,7 @@ a { color: var(--marca); text-underline-offset: 2px; }
 
 .tabla-resultado th:nth-last-child(3) { width: 18%; }
 .tabla-resultado th:nth-last-child(2) { width: 9.25rem; }
-.tabla-resultado th:last-child { width: 6.5rem; }
+.tabla-resultado th:last-child { width: 9.25rem; }
 
 .celda-cuerpo { min-width: 0; }
 .celda-numero { color: var(--tenue); font-variant-numeric: tabular-nums; }
@@ -750,7 +750,10 @@ const COLUMNAS_DEL_SISTEMA = ["id", "codigo", "created_at", "qr_url"];
 const MAX_LARGO_TEXTO = 300;
 const ESPERA_QR_MS = 2000;
 const INTENTOS_QR = 15;
-const MAXIMO_EXISTENTES = 1000;
+const PAGINA_EXISTENTES = 1000;
+const MAXIMO_EXISTENTES = 20000;
+const TIEMPO_LECTURA_MS = 20000;
+const TIEMPO_EMISION_MS = 120000;
 
 const HOJAS = {
   capacitacion: {
@@ -781,6 +784,7 @@ const HOJAS = {
 const estado = {
   tablas: null,
   libro: null,
+  porEmitir: 0,
   faltantes: [],
   incluirDuplicados: false,
   emision: new Map(),
@@ -996,8 +1000,6 @@ function leerHoja(libro, nombreHoja, clave, usa1904) {
   };
 }
 
-/* Duplicados: la clave compara sin mayúsculas, sin acentos y con los espacios colapsados. */
-
 function normalizarValor(valor) {
   return String(valor ?? "")
     .normalize("NFD")
@@ -1052,7 +1054,7 @@ function mensajeDeRespuesta(estadoHttp, texto) {
 }
 
 async function pedirTablas() {
-  const respuesta = await fetch(URL_FUNCION, { headers: cabecerasPublicas() });
+  const respuesta = await fetch(URL_FUNCION, { headers: cabecerasPublicas(), signal: AbortSignal.timeout(TIEMPO_LECTURA_MS) });
   const texto = await respuesta.text();
   if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
   const datos = JSON.parse(texto);
@@ -1071,7 +1073,6 @@ function descargarPlantilla() {
   XLSX.writeFile(libro, "planilla-certificados.xlsx");
 }
 
-/** Dice en el encabezado si la función escribe en las tablas reales o en las copias. */
 function describirDestino(tablas) {
   const nombres = Object.values(tablas);
   const prueba = nombres.some((nombre) => nombre.endsWith("_test"));
@@ -1079,18 +1080,30 @@ function describirDestino(tablas) {
 }
 
 async function pedirExistentes(tabla, campos) {
-  const consulta = "?select=" + ["codigo", ...campos].join(",") + "&limit=" + MAXIMO_EXISTENTES;
-  const respuesta = await fetch(URL_REST + "/" + tabla + consulta, { headers: cabecerasPublicas() });
-  const texto = await respuesta.text();
-  if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
-  const datos = JSON.parse(texto);
-  return Array.isArray(datos) ? datos : [];
+  const existentes = [];
+  for (let desde = 0; desde < MAXIMO_EXISTENTES; desde += PAGINA_EXISTENTES) {
+    const consulta = "?select=" + ["codigo", ...campos].join(",") + "&limit=" + PAGINA_EXISTENTES + "&offset=" + desde;
+    const respuesta = await fetch(URL_REST + "/" + tabla + consulta, {
+      headers: cabecerasPublicas(),
+      signal: AbortSignal.timeout(TIEMPO_LECTURA_MS),
+    });
+    const texto = await respuesta.text();
+    if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
+    const datos = JSON.parse(texto);
+    const pagina = Array.isArray(datos) ? datos : [];
+    existentes.push(...pagina);
+    if (pagina.length < PAGINA_EXISTENTES) break;
+  }
+  return existentes;
 }
 
 async function pedirQr(tabla, codigos) {
   const lista = codigos.map((codigo) => '"' + codigo + '"').join(",");
   const consulta = "?select=codigo,qr_url&codigo=in.(" + lista + ")";
-  const respuesta = await fetch(URL_REST + "/" + tabla + consulta, { headers: cabecerasPublicas() });
+  const respuesta = await fetch(URL_REST + "/" + tabla + consulta, {
+    headers: cabecerasPublicas(),
+    signal: AbortSignal.timeout(TIEMPO_LECTURA_MS),
+  });
   const texto = await respuesta.text();
   if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
   const datos = JSON.parse(texto);
@@ -1102,6 +1115,7 @@ async function emitirEn(tabla, filas) {
     method: "POST",
     headers: { ...cabecerasPublicas(), "Content-Type": "application/json" },
     body: JSON.stringify({ tabla, filas }),
+    signal: AbortSignal.timeout(TIEMPO_EMISION_MS),
   });
   const texto = await respuesta.text();
   if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
@@ -1384,6 +1398,7 @@ function pintarValidacion() {
   const porEmitir = hojas.reduce((suma, hoja) => suma + filasPorEmitir(hoja).length, 0);
   $("barra-resumen").textContent = porEmitir === 0 ? "Nada para emitir" : cuantosQr(porEmitir) + " para emitir";
   $("incluir-texto").textContent = duplicadas > 0 && !estado.incluirDuplicados ? "Incluir ya cargadas (" + duplicadas + ")" : "Incluir ya cargadas";
+  estado.porEmitir = porEmitir;
   $("escribir").textContent = porEmitir === 0 ? "Nada para emitir" : "Emitir " + cuantosQr(porEmitir);
   $("escribir").disabled = porEmitir === 0 || estado.enCurso;
 }
@@ -1445,7 +1460,7 @@ function pintarResultado() {
 
   const partes = [];
   if (emitidas > 0) partes.push(emitidas + (emitidas === 1 ? " cargada" : " cargadas"));
-  if (errores > 0) partes.push(errores + (errores === 1 ? " con error" : " con error"));
+  if (errores > 0) partes.push(errores + " con error");
   if (sinQr > 0) partes.push(vencidos > 0 ? "QR pendiente de reintento" : "QR en camino");
   else if (emitidas > 0) partes.push("QR listos");
   $("resumen-resultado").textContent = partes.join(" · ");
@@ -1466,7 +1481,7 @@ function marcarEnCurso(valor) {
   $("resultado").setAttribute("aria-busy", valor ? "true" : "false");
   $("cambiar").disabled = valor;
   $("incluir").disabled = valor;
-  $("escribir").disabled = valor || $("escribir").textContent === "Nada para emitir";
+  $("escribir").disabled = valor || estado.porEmitir === 0;
 }
 
 async function emitirHoja(hoja, filas) {
