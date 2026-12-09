@@ -1,17 +1,15 @@
 /**
  * emitir-planilla — Supabase Edge Function (Deno)
  *
- * Emite por lote las filas de una hoja: pide el código a la base, inserta cada
- * fila con la clave secreta y devuelve el resultado de todas. La llama el
- * navegador sin usuario autenticado, así que solo escribe en las dos tablas de
- * TABLAS y rechaza las columnas que completa el sistema.
+ * Emite por lote las filas de una hoja: pide el código a la base, inserta cada fila con la clave secreta y devuelve el resultado de todas.
+ * La llama el navegador sin usuario autenticado, así que solo escribe en las dos tablas de TABLAS y rechaza las columnas que completa el sistema.
  *
  * POST { "tabla": "capacitacion", "filas": [ { "cursante_nombre": "…" } ] }
  * 200  { "tabla": "capacitacion", "resultados": [
  *          { "fila": 1, "id": "…", "codigo": "CBHE-C-…" },
  *          { "fila": 2, "error": "…", "detalle": "…" } ] }
  *
- * Deploy:  supabase functions deploy emitir-planilla --no-verify-jwt
+ * Deploy:  supabase_deploy_edge_function (MCP de Supabase), sin verificar JWT.
  * Secrets: TABLA_CAPACITACION, TABLA_SELLO (por defecto, las tablas reales)
  */
 
@@ -30,12 +28,12 @@ const MAXIMO_RESPUESTA_ERROR = 500;
 const TIEMPO_MAXIMO_MS = 15_000;
 
 interface Tabla {
-  /** Nombre que usa el llamador. */
-  clave: string;
+  /** Nombre con el que la hoja se refiere a la tabla. */
+  nombre: string;
   /** Tabla física según el entorno. */
   fisica: string;
   /** Función de la base que genera el código. */
-  genera: string;
+  funcionCodigo: string;
 }
 
 type Resultado =
@@ -45,21 +43,21 @@ type Resultado =
 function tablas(): Tabla[] {
   return [
     {
-      clave: "capacitacion",
+      nombre: "capacitacion",
       fisica: (Deno.env.get("TABLA_CAPACITACION") ?? "").trim() || "capacitacion",
-      genera: "generate_capacitacion_code",
+      funcionCodigo: "generate_capacitacion_code",
     },
     {
-      clave: "sello",
+      nombre: "sello",
       fisica: (Deno.env.get("TABLA_SELLO") ?? "").trim() || "sello",
-      genera: "generate_sello_code",
+      funcionCodigo: "generate_sello_code",
     },
   ];
 }
 
 function resolverTabla(nombre: string): Tabla | null {
   const buscado = nombre.trim();
-  return tablas().find((tabla) => tabla.clave === buscado || tabla.fisica === buscado) ?? null;
+  return tablas().find((tabla) => tabla.nombre === buscado) ?? null;
 }
 
 /** Cabeceras CORS; solo refleja el origen si está en la lista permitida. */
@@ -87,10 +85,10 @@ function respuestaJson(
   });
 }
 
-function cabecerasPostgrest(clave: string): Record<string, string> {
+function cabecerasPostgrest(claveServicio: string): Record<string, string> {
   return {
-    apikey: clave,
-    Authorization: "Bearer " + clave,
+    apikey: claveServicio,
+    Authorization: "Bearer " + claveServicio,
     "Content-Type": "application/json",
   };
 }
@@ -120,10 +118,10 @@ function errorDePostgrest(texto: string): { error: string; detalle?: string } {
   return { error: texto.slice(0, MAXIMO_RESPUESTA_ERROR) || "PostgREST no devolvió detalle." };
 }
 
-async function generarCodigo(base: string, clave: string, funcion: string): Promise<string> {
+async function generarCodigo(base: string, claveServicio: string, funcion: string): Promise<string> {
   const respuesta = await fetch(base + "/rest/v1/rpc/" + funcion, {
     method: "POST",
-    headers: cabecerasPostgrest(clave),
+    headers: cabecerasPostgrest(claveServicio),
     body: "{}",
     signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
   });
@@ -141,7 +139,7 @@ async function generarCodigo(base: string, clave: string, funcion: string): Prom
 
 async function emitirFila(
   base: string,
-  clave: string,
+  claveServicio: string,
   tabla: Tabla,
   numero: number,
   fila: Record<string, unknown>,
@@ -151,10 +149,10 @@ async function emitirFila(
     return { fila: numero, error: "Fila sin datos." };
   }
   try {
-    const codigo = await generarCodigo(base, clave, tabla.genera);
+    const codigo = await generarCodigo(base, claveServicio, tabla.funcionCodigo);
     const respuesta = await fetch(base + "/rest/v1/" + tabla.fisica, {
       method: "POST",
-      headers: { ...cabecerasPostgrest(clave), Prefer: "return=representation" },
+      headers: { ...cabecerasPostgrest(claveServicio), Prefer: "return=representation" },
       body: JSON.stringify({ ...datos, codigo }),
       signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
     });
@@ -164,6 +162,9 @@ async function emitirFila(
     }
     const insertada = JSON.parse(texto);
     const registro = Array.isArray(insertada) ? insertada[0] : insertada;
+    if (typeof registro?.id !== "string" || typeof registro?.codigo !== "string") {
+      return { fila: numero, error: "La base no devolvió la fila insertada." };
+    }
     return { fila: numero, id: registro.id, codigo: registro.codigo };
   } catch (error) {
     return { fila: numero, error: error instanceof Error ? error.message : String(error) };
@@ -182,7 +183,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const texto = await req.text();
   if (texto.length > MAX_CUERPO) {
-    return respuestaJson({ error: "El cuerpo supera 1 MB." }, 413, cors);
+    return respuestaJson({ error: "El cuerpo supera el máximo permitido." }, 413, cors);
   }
 
   let cuerpo: unknown;
@@ -201,7 +202,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
   const tabla = resolverTabla(nombreTabla);
   if (!tabla) {
-    const permitidas = tablas().map((t) => t.clave).join(", ");
+    const permitidas = tablas().map((t) => t.nombre).join(", ");
     return respuestaJson(
       { error: `Tabla no permitida: "${nombreTabla}". Permitidas: ${permitidas}.` },
       400,
@@ -238,8 +239,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
-  const clave = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (base === "" || clave === "") {
+  const claveServicio = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (base === "" || claveServicio === "") {
     return respuestaJson(
       { error: "Falta SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en el entorno." },
       500,
@@ -250,9 +251,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const resultados: Resultado[] = [];
   for (const [indice, fila] of filas.entries()) {
     resultados.push(
-      await emitirFila(base, clave, tabla, indice + 1, fila as Record<string, unknown>),
+      await emitirFila(base, claveServicio, tabla, indice + 1, fila as Record<string, unknown>),
     );
   }
 
-  return respuestaJson({ tabla: tabla.clave, resultados }, 200, cors);
+  return respuestaJson({ tabla: tabla.nombre, resultados }, 200, cors);
 });
