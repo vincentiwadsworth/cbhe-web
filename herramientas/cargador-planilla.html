@@ -1201,7 +1201,7 @@ function celdaEstado(hoja, fila, clase, opciones = {}) {
     cuerpo.append(chip("Emitido", "emitido"));
     if (!opciones.codigoAparte) cuerpo.append(nodo("code", actual.codigo, "codigo"));
   } else if (actual.tipo === "escribiendo") {
-    cuerpo.append(chip("Emitiendo…", "leyendo"));
+    cuerpo.append(chip("Cargando…", "leyendo"));
   } else {
     cuerpo.append(chip("Lista", "lista"));
   }

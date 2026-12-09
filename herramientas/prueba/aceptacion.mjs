@@ -201,7 +201,7 @@ try {
   comprobar(capA[1].includes("Lista") && !capA[1].includes("Ya cargada"), "la segunda fila queda lista para emitir");
   const selA = await filasDe(tarjetaRevision("Sellos"));
   comprobar(selA.length === 1 && selA[0].includes("Lista"), "Sellos lista su fila");
-  captura("a-revision-file");
+  await captura("a-revision-file");
 
   paso("B · Emisión contra las copias, con código y QR");
   dato("Botón: " + (await pagina.$eval("#escribir", (nodo) => nodo.textContent + (nodo.disabled ? " (deshabilitado)" : ""))));
@@ -217,7 +217,7 @@ try {
   comprobar(codigosB.length === 2, "se emitieron dos filas");
   comprobar((await pagina.$$eval("#resultados-hojas img", (imagenes) => imagenes.filter((i) => i.naturalWidth > 0).length)) === 2, "los dos QR se ven");
   dato("Resumen: " + (await pagina.$eval("#resumen-resultado", (nodo) => nodo.textContent.trim())));
-  captura("b-emision-qr");
+  await captura("b-emision-qr");
 
   paso("C · Una hoja con una fila inválida informa el error y la otra escribe");
   await abrirLibro(rutas.hojaInvalida);
@@ -225,7 +225,7 @@ try {
   const selC = await filasDe(tarjetaRevision("Sellos"));
   comprobar(selC.some((fila) => fila.includes("Con problemas") && fila.includes("Falta empresa")), "la fila sin empresa informa el motivo");
   comprobar((await pagina.$eval("#resumen", (nodo) => nodo.textContent)).includes("1 con problemas"), "el resumen cuenta la fila con problemas");
-  captura("c-hoja-invalida");
+  await captura("c-hoja-invalida");
   await confirmarEmision();
   await esperarQr(2);
   const filasC = await pagina.locator("#resultados-hojas tbody tr").allInnerTexts();
@@ -234,7 +234,7 @@ try {
   comprobar(!filasC.some((fila) => fila.includes("Falta empresa")), "la fila inválida no se emitió");
   dato("Resumen: " + (await pagina.$eval("#resumen-resultado", (nodo) => nodo.textContent.trim())));
   comprobar((await admin.listar(tablas.sello, "codigo")).length === inicial.sello + 2, "Sellos escribió su fila válida");
-  captura("c-resultado");
+  await captura("c-resultado");
 
   paso("D · Una fila ya cargada se marca y no se emite; el interruptor la incluye");
   await abrirLibro(rutas.dosHojas);
@@ -243,12 +243,12 @@ try {
   comprobar(resumenD.includes("3 ya cargadas"), "las tres filas quedan marcadas como ya cargadas");
   comprobar((await pagina.$eval("#escribir", (nodo) => nodo.disabled)) && (await pagina.$eval("#escribir", (nodo) => nodo.textContent)) === "Nada para emitir", "el botón no ofrece emitir nada");
   comprobar((await filasDe(tarjetaRevision("Capacitaciones"))).every((fila) => fila.includes("Ya cargada")), "Capacitaciones marca sus dos filas");
-  captura("d-duplicadas");
+  await captura("d-duplicadas");
   await pagina.click("#incluir");
   await esperar(150);
   comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent)) === "Emitir 3 QR", "al incluir, el botón pasa a tres");
   comprobar((await filasDe(tarjetaRevision("Sellos")))[0].includes("se incluirá"), "la fila incluida lo anuncia");
-  captura("d-duplicadas-incluir");
+  await captura("d-duplicadas-incluir");
   await pagina.click("#incluir");
   await esperar(150);
 
@@ -285,7 +285,7 @@ try {
     sello: (await admin.listar(tablas.sello, "codigo")).length,
   };
   dato("Filas antes del reintento: capacitacion " + antes.capacitacion + " · sello " + antes.sello);
-  captura("e-hoja-fallida");
+  await captura("e-hoja-fallida");
   await pagina.unroute(patronFuncion);
 
   const tarjetaSello = pagina.locator("#resultados-hojas .hoja").filter({ hasText: "Sellos" });
@@ -309,7 +309,7 @@ try {
   comprobar(despues.sello === antes.sello + 1, "el reintento escribe solo la fila pendiente");
   comprobar((await pagina.locator("#resultados-hojas tbody tr").allInnerTexts()).every((fila) => !fila.includes("No se pudo escribir")), "no quedan filas con error");
   dato("Resumen: " + (await pagina.$eval("#resumen-resultado", (nodo) => nodo.textContent.trim())));
-  captura("e-reintento");
+  await captura("e-reintento");
 
   paso("F · Limpieza de las filas de prueba");
   const capFinal = await admin.listar(tablas.capacitacion, "codigo,cursante_nombre");
