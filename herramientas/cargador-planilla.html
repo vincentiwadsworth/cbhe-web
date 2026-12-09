@@ -275,6 +275,7 @@ const URL_REST = URL_PROYECTO + "/rest/v1";
 const COLUMNAS_DEL_SISTEMA = ["id", "codigo", "created_at", "qr_url"];
 const MAX_LARGO_TEXTO = 300;
 const MAX_NOMBRE_BASE = 60;
+const MAX_PRINCIPAL_NOMBRE = 30;
 const ESPERA_QR_MS = 2000;
 const INTENTOS_QR = 15;
 const PAGINA_EXISTENTES = 1000;
@@ -1184,14 +1185,12 @@ function nombreBaseDe(hoja, fila) {
   const completo = unir([principal, detalle, emision]);
   if (completo.length <= MAX_NOMBRE_BASE) return completo;
 
-  // La fecha y el detalle no se recortan: el principal cede el lugar que falta.
-  const cola = unir([detalle, emision]);
-  const lugarPrincipal = MAX_NOMBRE_BASE - cola.length - (cola === "" ? 0 : 3);
-  if (lugarPrincipal > 0) return unir([principal.slice(0, lugarPrincipal).trim(), cola]);
-
-  // El detalle tampoco entra entero: se recorta él y la fecha queda completa.
-  const lugarDetalle = MAX_NOMBRE_BASE - emision.length - (emision === "" ? 0 : 3);
-  return unir([detalle.slice(0, Math.max(0, lugarDetalle - 3)).trim(), emision]);
+  // La fecha nunca se recorta; el principal cede hasta quedar en 30 caracteres y el detalle ocupa lo que sobra.
+  const lugarFecha = emision === "" ? 0 : emision.length + 3;
+  const lugarPrincipal = Math.min(principal.length, MAX_PRINCIPAL_NOMBRE, MAX_NOMBRE_BASE - lugarFecha);
+  const principalRecortado = principal.slice(0, Math.max(0, lugarPrincipal)).trim();
+  const lugarDetalle = MAX_NOMBRE_BASE - lugarFecha - principalRecortado.length - (principalRecortado === "" ? 0 : 3);
+  return unir([principalRecortado, detalle.slice(0, Math.max(0, lugarDetalle)).trim(), emision]);
 }
 
 function nombresDeQr() {

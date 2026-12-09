@@ -17,6 +17,7 @@ const SUFIJO = randomUUID().slice(0, 6).toUpperCase();
 
 const ENCABEZADO_CAPACITACIONES = ["cursante_nombre", "nombre_capacitacion", "fecha_emision", "fecha_expiracion"];
 const ENCABEZADO_SELLOS = ["empresa_nombre", "tipo_certificado", "fecha_emision", "fecha_expiracion"];
+const CURSO_LARGO = "Prevención de riesgos en trabajos en altura y espacios confinados";
 
 function paso(texto) {
   console.log("\n== " + texto);
@@ -95,6 +96,7 @@ function armarLibros() {
       ["CURSANTE ZIP " + SUFIJO + " UNO", "Uso de extintores", "2026-10-01", null],
       [largoCursante + " UNO", "Curso largo", "2026-10-03", null],
       [largoCursante + " DOS", "Curso largo", "2026-10-03", null],
+      ["CURSANTE ZIP " + SUFIJO + " CINCO", CURSO_LARGO, "2026-10-05", null],
     ],
     Sellos: [
       ENCABEZADO_SELLOS,
@@ -369,10 +371,10 @@ try {
 
   paso("F · El ZIP baja un PNG por fila emitida con su nombre");
   await elegirLibro(rutas.zip);
-  comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 5 QR", "la planilla del ZIP cuenta cinco filas por emitir");
+  comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 6 QR", "la planilla del ZIP cuenta seis filas por emitir");
   await emitir();
-  await esperarQr(5);
-  comprobar(filasDeDatos(await textoTabla()).filter((fila) => fila.includes("Emitida")).length === 5, "las cinco filas se emitieron");
+  await esperarQr(6);
+  comprobar(filasDeDatos(await textoTabla()).filter((fila) => fila.includes("Emitida")).length === 6, "las seis filas se emitieron");
   const botonZip = pagina.getByRole("button", { name: "Descargar QR (ZIP)" });
   comprobar(await botonZip.isVisible(), "el botón del ZIP aparece con las filas emitidas");
   await captura("f-resultado-zip");
@@ -385,11 +387,17 @@ try {
   dato("Nombres: " + nombres.join(" · "));
   const bases = nombres.map((nombre) => nombre.replace(/ \(\d+\)\.png$/, "").replace(/\.png$/, ""));
   comprobar(bases.every((base) => base.length <= 60), "el nombre base de cada entrada no supera los 60 caracteres");
-  comprobar(entradas.length === 5, "el ZIP trae un PNG por fila emitida");
+  comprobar(entradas.length === 6, "el ZIP trae un PNG por fila emitida");
   const firmaPng = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
   comprobar(entradas.every((entrada) => entrada.datos.subarray(0, 4).equals(firmaPng)), "cada entrada es un PNG");
   comprobar(nombres.includes("CURSANTE ZIP " + SUFIJO + " UNO - Uso de extintores - 2026-10-01.png"), "el nombre de la capacitación lleva cursante, curso y fecha");
   comprobar(nombres.includes("EMPRESA ZIP " + SUFIJO + " UNO - Sello CBHE - 2026-10-02.png"), "el nombre del sello lleva empresa, tipo y fecha");
+  const nombreCurso = nombres.find((nombre) => nombre.startsWith("CURSANTE ZIP " + SUFIJO + " CINCO - ")) ?? "";
+  const baseCurso = nombreCurso.endsWith(".png") ? nombreCurso.slice(0, -4) : nombreCurso;
+  comprobar(nombreCurso !== "" && baseCurso.length <= 60, "el PNG del curso largo se descarga con un nombre base de hasta 60 caracteres");
+  comprobar(baseCurso.includes("CURSANTE ZIP " + SUFIJO + " CINCO"), "el nombre del curso largo conserva el cursante");
+  comprobar(baseCurso.includes("Prevención de"), "el nombre del curso largo conserva un tramo del curso");
+  comprobar(baseCurso.includes("2026-10-05"), "el nombre del curso largo conserva la fecha");
   const colision = nombres.filter((nombre) => nombre.startsWith("CURSANTE ZIP " + SUFIJO + " A"));
   const basesLargas = colision.map((nombre) => nombre.replace(/ \(\d+\)\.png$/, "").replace(/\.png$/, ""));
   comprobar(basesLargas.length === 2 && basesLargas.every((base) => base.includes("2026-10-03") && base.includes("Curso largo")), "el nombre recortado conserva la fecha y el detalle");
@@ -420,7 +428,7 @@ try {
     "c) emisión con código y QR en la misma tabla · c-emision.png",
     "d) fila inválida con su causa y el resto emitido · d-invalida.png · d-resultado.png",
     "e) hoja fallida y reintento solo de lo pendiente · e-fallida.png · e-reintento.png",
-    "f) ZIP con un PNG por fila, nombres por persona o empresa y colisiones · f-resultado-zip.png",
+    "f) ZIP con un PNG por fila, nombres por persona o empresa, curso largo recortado y colisiones · f-resultado-zip.png",
     "g) copias vacías · " + tablas.capacitacion + " " + quedan.capacitacion + " · " + tablas.sello + " " + quedan.sello,
   ]) {
     console.log("   " + linea);
