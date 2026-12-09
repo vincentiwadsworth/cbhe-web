@@ -1,11 +1,11 @@
 // Aceptación del cargador: arma los libros, abre el HTML desde una carpeta vacía con file:// y recorre los seis criterios.
-import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { REPO, HERRAMIENTA, leerEnv, verificarEnv, armarLibro, serialDesdeFecha, crearAdmin } from "./libreria.mjs";
+import { REPO, HERRAMIENTA, leerEnv, verificarEnv, armarLibro, serialDesdeFecha, crearAdmin, cargarSheetJS } from "./libreria.mjs";
 
 const CAPTURAS = join(import.meta.dirname, "capturas");
 const RAIZ_TEMPORAL = join(process.env.TEMP, "cargador-planilla-prueba");
@@ -189,6 +189,28 @@ try {
   await pagina.waitForFunction(() => document.getElementById("salud-texto").textContent === "Base conectada", null, { timeout: 30000 });
   dato("Origen: " + (await pagina.evaluate(() => location.protocol + "//" + location.host)));
   dato("Salud: " + (await pagina.$eval("#salud-texto", (nodo) => nodo.textContent)));
+
+  paso("A · La plantilla que descarga el programa trae las dos hojas");
+  const [descarga] = await Promise.all([pagina.waitForEvent("download"), pagina.click("#plantilla")]);
+  const rutaPlantilla = join(LIBROS, "plantilla-descargada.xlsx");
+  await descarga.saveAs(rutaPlantilla);
+  const XLSX = cargarSheetJS();
+  const plantilla = XLSX.read(readFileSync(rutaPlantilla), { type: "buffer" });
+  comprobar(plantilla.SheetNames.join(",") === "Capacitaciones,Sellos", "trae las hojas Capacitaciones y Sellos");
+  const encabezadoDe = (nombre) => XLSX.utils.sheet_to_json(plantilla.Sheets[nombre], { header: 1 })[0].join(" · ");
+  dato("Capacitaciones: " + encabezadoDe("Capacitaciones"));
+  dato("Sellos: " + encabezadoDe("Sellos"));
+  comprobar(encabezadoDe("Capacitaciones") === "Cursante · Capacitación · Emisión · Expiración", "Capacitaciones trae sus columnas");
+  comprobar(encabezadoDe("Sellos") === "Empresa · Tipo · Emisión · Expiración", "Sellos trae sus columnas");
+  await pagina.setInputFiles("#archivo", rutaPlantilla);
+  await pagina.waitForFunction(
+    () => !document.getElementById("validacion").hidden && document.getElementById("resumen").textContent.includes("2 hojas"),
+    null,
+    { timeout: 15000 },
+  );
+  const resumenPlantilla = await pagina.$eval("#resumen", (nodo) => nodo.textContent.trim());
+  comprobar(resumenPlantilla === "2 hojas · 0 certificados", "la planilla vacía se lee: " + resumenPlantilla);
+  await captura("a-plantilla");
 
   await abrirLibro(rutas.dosHojas);
   const resumenA = await pagina.$eval("#resumen", (nodo) => nodo.textContent.trim());

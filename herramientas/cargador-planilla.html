@@ -204,6 +204,7 @@ a { color: var(--marca); text-underline-offset: 2px; }
 .contrato dt { min-width: 8.5rem; font-weight: 600; color: var(--suave); }
 .contrato dd { margin: 0; color: var(--tenue); }
 .contrato-nota { margin: 0.375rem 0 0; font-size: 0.75rem; color: var(--tenue); }
+.plantilla-fila { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0.875rem 0 0; }
 
 /* Mensajes */
 
@@ -622,6 +623,11 @@ a { color: var(--marca); text-underline-offset: 2px; }
             <span class="zona-titulo" id="zona-titulo">Arrastra la planilla .xlsx o haz clic</span>
             <span class="zona-ayuda" id="zona-ayuda">Hojas Capacitaciones y Sellos</span>
           </button>
+
+          <p class="plantilla-fila">
+            <button type="button" id="plantilla" class="boton boton-secundario">Descargar planilla vacía</button>
+            <span class="contrato-nota">Dos hojas con las columnas de abajo; se completa y se suelta acá.</span>
+          </p>
 
           <div id="mensaje" class="alerta" role="alert" hidden>
             <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
@@ -1052,6 +1058,17 @@ async function pedirTablas() {
   const datos = JSON.parse(texto);
   if (!datos.tablas) throw new Error("La función no devolvió el mapa de tablas.");
   return datos.tablas;
+}
+
+/** Descarga la planilla vacía con las hojas y columnas que lee esta página. */
+function descargarPlantilla() {
+  const libro = XLSX.utils.book_new();
+  for (const definicion of Object.values(HOJAS)) {
+    const hoja = XLSX.utils.aoa_to_sheet([definicion.campos.map((campo) => campo.etiqueta)]);
+    hoja["!cols"] = definicion.campos.map((campo) => ({ wch: campo.tipo === "fecha" ? 14 : 34 }));
+    XLSX.utils.book_append_sheet(libro, hoja, definicion.hoja);
+  }
+  XLSX.writeFile(libro, "planilla-certificados.xlsx");
 }
 
 /** Dice en el encabezado si la función escribe en las tablas reales o en las copias. */
@@ -1758,6 +1775,8 @@ $("incluir").addEventListener("change", (evento) => {
   estado.incluirDuplicados = evento.target.checked;
   pintarValidacion();
 });
+
+$("plantilla").addEventListener("click", descargarPlantilla);
 
 $("escribir").addEventListener("click", () => {
   if (estado.enCurso || !estado.libro) return;
