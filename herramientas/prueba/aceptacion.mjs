@@ -1,6 +1,6 @@
-// Aceptación del cargador: arma los libros, abre el HTML desde una carpeta vacía con file:// y recorre los seis criterios.
+// Aceptación del cargador: arma los libros, abre el HTML desde una carpeta vacía con file:// y recorre la pantalla.
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -17,7 +17,6 @@ const SUFIJO = randomUUID().slice(0, 6).toUpperCase();
 
 const ENCABEZADO_CAPACITACIONES = ["cursante_nombre", "nombre_capacitacion", "fecha_emision", "fecha_expiracion"];
 const ENCABEZADO_SELLOS = ["empresa_nombre", "tipo_certificado", "fecha_emision", "fecha_expiracion"];
-const RESULTADOS = [];
 
 function paso(texto) {
   console.log("\n== " + texto);
@@ -56,6 +55,7 @@ async function cargarPlaywright() {
 
 function prepararCarpetas() {
   rmSync(TRABAJO, { recursive: true, force: true });
+  rmSync(CAPTURAS, { recursive: true, force: true });
   mkdirSync(SOLO_HTML, { recursive: true });
   mkdirSync(LIBROS, { recursive: true });
   mkdirSync(CAPTURAS, { recursive: true });
@@ -151,40 +151,45 @@ const captura = async (nombre) => {
   dato("Captura: herramientas/prueba/capturas/" + nombre + ".png");
 };
 
-const tarjetaRevision = (nombre) => pagina.locator("#hojas .hoja").filter({ hasText: nombre });
-const filasDe = async (locador) => locador.locator("tbody tr").allInnerTexts();
+const textoPagina = () => pagina.evaluate(() => document.body.innerText.replace(/\s+/g, " ").trim());
+const textoTabla = () =>
+  pagina.$$eval("#tabla-marco tbody tr", (filas) => filas.map((fila) => fila.innerText.replace(/\s+/g, " ").trim()));
+const textoLinea = () => pagina.$eval("#linea", (nodo) => nodo.innerText.replace(/\s+/g, " ").trim());
 
-async function abrirLibro(ruta) {
+async function elegirLibro(ruta) {
+  const nombre = basename(ruta);
   await pagina.setInputFiles("#archivo", ruta);
   await pagina.waitForFunction(
-    () => !document.getElementById("validacion").hidden || !document.getElementById("mensaje").hidden,
-    null,
+    (archivo) => {
+      const libro = document.getElementById("libro");
+      const mensaje = document.getElementById("mensaje");
+      const cargado = libro && !libro.hidden && document.getElementById("archivo-nombre").textContent === archivo;
+      return cargado || (mensaje && !mensaje.hidden);
+    },
+    nombre,
     { timeout: 30000 },
   );
   const mensaje = await pagina.$eval("#mensaje", (nodo) => (nodo.hidden ? "" : nodo.innerText.trim()));
   if (mensaje !== "") throw new Error("La herramienta no leyó el libro: " + mensaje);
-  await esperar(100);
+  await pagina.waitForFunction(() => document.getElementById("linea").innerText.trim() !== "", null, { timeout: 10000 });
 }
 
-async function confirmarEmision() {
-  await pagina.click("#escribir");
-  await pagina.waitForSelector("#dialogo[open]", { timeout: 5000 });
-  await pagina.click("#dialogo-aceptar");
-  await esperar(500);
+async function emitir() {
+  const boton = pagina.locator("#escribir");
+  if (await boton.isDisabled()) throw new Error("El botón de emitir está deshabilitado.");
+  await boton.click();
   await pagina.waitForFunction(
-    () => {
-      const panel = document.getElementById("resultado");
-      return !panel.hidden && panel.getAttribute("aria-busy") === "false";
-    },
+    () => document.getElementById("tarjeta").getAttribute("aria-busy") === "false",
     null,
     { timeout: 180000 },
   );
 }
 
 async function esperarQr(cantidad) {
+  if (cantidad === 0) return;
   await pagina.waitForFunction(
     (esperadas) => {
-      const imagenes = [...document.querySelectorAll("#resultados-hojas img")];
+      const imagenes = [...document.querySelectorAll("#tabla-marco img")];
       return imagenes.length >= esperadas && imagenes.every((imagen) => imagen.complete && imagen.naturalWidth > 0);
     },
     cantidad,
@@ -195,100 +200,97 @@ async function esperarQr(cantidad) {
 const codigosDe = (textos) => [...new Set(textos.flatMap((texto) => texto.match(/CBHE-[CS]-[A-Za-z0-9]+/g) ?? []))];
 
 try {
-  paso("A · El HTML suelto se abre con file://");
+  paso("A · La pantalla se abre con file:// y el botón espera una planilla válida");
   comprobar(readdirSync(SOLO_HTML).length === 1, "la carpeta de apertura tiene solo el HTML");
-  const url = pathToFileURL(join(SOLO_HTML, "cargador-planilla.html")).href;
-  await pagina.goto(url, { waitUntil: "load" });
-  await pagina.waitForFunction(() => document.getElementById("salud-texto").textContent === "Base conectada", null, { timeout: 30000 });
+  await pagina.goto(pathToFileURL(join(SOLO_HTML, "cargador-planilla.html")).href, { waitUntil: "load" });
+  await pagina.waitForFunction(() => document.getElementById("mensaje").hidden || !document.getElementById("reintentar-conexion").hidden, null, { timeout: 30000 });
   dato("Origen: " + (await pagina.evaluate(() => location.protocol + "//" + location.host)));
-  dato("Salud: " + (await pagina.$eval("#salud-texto", (nodo) => nodo.textContent)));
 
-  paso("A · La plantilla que descarga el programa trae las dos hojas");
-  const [descarga] = await Promise.all([pagina.waitForEvent("download"), pagina.click("#plantilla")]);
+  comprobar((await pagina.textContent("h1")).trim() === "Generador de QR para verificación de certificados CBHE", "el título nombra el generador de QR");
+  comprobar((await pagina.locator(".banda-texto").innerText()).trim() === "Versión de prueba: estos QR no verifican en el sitio", "la banda de prueba se lee al abrir");
+  const inicio = await textoPagina();
+  comprobar(inicio.includes("Soltá la planilla .xlsx"), "la zona de carga invita a soltar la planilla");
+  comprobar(inicio.toUpperCase().includes("COLUMNAS POR HOJA"), "el contrato del archivo vive dentro de la zona");
+  comprobar(inicio.includes("Cursante* · Capacitación · Emisión* · Expiración") && inicio.includes("Empresa* · Tipo · Emisión* · Expiración"), "las columnas esperadas se leen en la zona");
+  comprobar(await pagina.getByRole("button", { name: "Descargar plantilla" }).isVisible(), "la plantilla se descarga desde la zona");
+  const botonInicial = await pagina.$eval("#escribir", (nodo) => ({ texto: nodo.textContent.trim(), deshabilitado: nodo.disabled }));
+  comprobar(botonInicial.deshabilitado && botonInicial.texto === "Emitir QR", "el botón primario está deshabilitado hasta que la planilla sea válida");
+  comprobar(!/capacitacion_test|sello_test|Comprobando|Base conectada|Carga certificados en la base/.test(inicio), "la pantalla no muestra nombres de tablas ni narra la conexión");
+  await captura("a-inicio");
+
+  paso("A · La plantilla descargada trae las dos hojas");
+  const [descarga] = await Promise.all([pagina.waitForEvent("download"), pagina.getByRole("button", { name: "Descargar plantilla" }).click()]);
   const rutaPlantilla = join(LIBROS, "plantilla-descargada.xlsx");
   await descarga.saveAs(rutaPlantilla);
   const XLSX = cargarSheetJS();
   const plantilla = XLSX.read(readFileSync(rutaPlantilla), { type: "buffer" });
   comprobar(plantilla.SheetNames.join(",") === "Capacitaciones,Sellos", "trae las hojas Capacitaciones y Sellos");
   const encabezadoDe = (nombre) => XLSX.utils.sheet_to_json(plantilla.Sheets[nombre], { header: 1 })[0].join(" · ");
-  dato("Capacitaciones: " + encabezadoDe("Capacitaciones"));
-  dato("Sellos: " + encabezadoDe("Sellos"));
   comprobar(encabezadoDe("Capacitaciones") === "Cursante · Capacitación · Emisión · Expiración", "Capacitaciones trae sus columnas");
   comprobar(encabezadoDe("Sellos") === "Empresa · Tipo · Emisión · Expiración", "Sellos trae sus columnas");
-  await pagina.setInputFiles("#archivo", rutaPlantilla);
-  await pagina.waitForFunction(
-    () => !document.getElementById("validacion").hidden && document.getElementById("resumen").textContent.includes("2 hojas"),
-    null,
-    { timeout: 15000 },
-  );
-  const resumenPlantilla = await pagina.$eval("#resumen", (nodo) => nodo.textContent.trim());
-  comprobar(resumenPlantilla === "2 hojas · 0 certificados", "la planilla vacía se lee: " + resumenPlantilla);
+
+  await elegirLibro(rutaPlantilla);
+  dato("Línea: " + (await textoLinea()));
+  comprobar((await textoLinea()) === "2 hojas · 0 filas", "la planilla vacía se cuenta en la línea");
+  comprobar(await pagina.$eval("#escribir", (nodo) => nodo.disabled), "sin filas el botón sigue deshabilitado");
+  comprobar((await textoTabla())[0].includes("Las hojas no tienen filas."), "la tabla vacía lo dice");
   await captura("a-plantilla");
 
-  await abrirLibro(rutas.dosHojas);
-  const resumenA = await pagina.$eval("#resumen", (nodo) => nodo.textContent.trim());
-  dato("Resumen: " + resumenA);
-  comprobar(resumenA.includes("2 hojas · 3 certificados"), "la revisión cuenta dos hojas y tres filas");
-  comprobar(resumenA.includes("1 ya cargada"), "la fila sembrada figura como ya cargada");
-  const capA = await filasDe(tarjetaRevision("Capacitaciones"));
-  comprobar(capA.length === 2, "Capacitaciones lista sus dos filas");
-  comprobar(capA[0].includes("Ya cargada") && capA[0].includes(semilla.codigo), "la primera fila muestra el código ya cargado");
-  comprobar(capA[1].includes("Lista") && !capA[1].includes("Ya cargada"), "la segunda fila queda lista para emitir");
-  const selA = await filasDe(tarjetaRevision("Sellos"));
-  comprobar(selA.length === 1 && selA[0].includes("Lista"), "Sellos lista su fila");
-  await captura("a-revision-file");
+  paso("B · Dos hojas, fila inválida y fila ya cargada en la misma tabla");
+  await elegirLibro(rutas.dosHojas);
+  const lineaB = await textoLinea();
+  dato("Línea: " + lineaB);
+  comprobar(lineaB.includes("2 hojas") && lineaB.includes("3 filas"), "la línea cuenta dos hojas y tres filas");
+  comprobar(lineaB.includes("1 ya cargada"), "la fila sembrada figura como ya cargada");
+  const filasB = await textoTabla();
+  comprobar(filasB.length === 3, "la tabla lista las tres filas");
+  comprobar(filasB.some((fila) => fila.includes("Ya cargada") && fila.includes(semilla.codigo)), "la fila ya cargada muestra su código");
+  comprobar(filasB.filter((fila) => fila.includes("Lista")).length === 2, "las otras dos quedan listas para emitir");
+  comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 2 QR", "el botón ofrece los dos QR pendientes");
+  await captura("b-revision");
 
-  paso("B · Emisión contra las copias, con código y QR");
-  dato("Botón: " + (await pagina.$eval("#escribir", (nodo) => nodo.textContent + (nodo.disabled ? " (deshabilitado)" : ""))));
-  await confirmarEmision();
+  paso("C · La misma tabla pasa a resultado con código y QR");
+  await emitir();
   await esperarQr(2);
-  const filasB = await pagina.locator("#resultados-hojas tbody tr").allInnerTexts();
-  const codigosB = codigosDe(filasB);
-  for (const codigo of codigosB) {
-    const fila = await admin.listar(tablas[codigo.startsWith("CBHE-S-") ? "sello" : "capacitacion"], "codigo,qr_url").then((filas) => filas.find((f) => f.codigo === codigo));
-    const imagen = await pagina.$eval("#resultados-hojas img[src='" + fila.qr_url + "']", (nodo) => nodo.naturalWidth).catch(() => 0);
-    dato(codigo + " · QR " + (fila.qr_url ?? "sin url") + " · PNG " + imagen + "px");
+  const filasC = await textoTabla();
+  const emitidasC = filasC.filter((fila) => fila.includes("Emitida"));
+  const codigosC = codigosDe(emitidasC);
+  comprobar(emitidasC.length === 2 && codigosC.length === 2, "se emitieron dos filas");
+  comprobar(filasC.some((fila) => fila.includes("Ya cargada") && fila.includes(semilla.codigo)), "la fila ya cargada sigue marcada y no se reescribió");
+  comprobar((await pagina.$$eval("#tabla-marco table", (tablas) => tablas.length)) === 1, "la tabla es una sola, sin paneles nuevos");
+  comprobar((await pagina.$$eval("#tabla-marco thead th", (th) => th.map((t) => t.textContent.trim()))).join(",") === "Fila,Cursante o empresa,Capacitación o tipo,Emisión,Expiración,Resultado,QR", "la tabla de resultado conserva las columnas y suma QR");
+  for (const codigo of codigosC) {
+    const tabla = tablas[codigo.startsWith("CBHE-S-") ? "sello" : "capacitacion"];
+    const fila = await admin.listar(tabla, "codigo,qr_url").then((filas) => filas.find((f) => f.codigo === codigo));
+    comprobar(Boolean(fila && fila.qr_url), "la base publicó el QR de " + codigo);
+    const ancho = await pagina.$eval("#tabla-marco img[src='" + fila.qr_url + "']", (nodo) => nodo.naturalWidth).catch(() => 0);
+    dato(codigo + " · QR " + (fila?.qr_url ?? "sin url") + " · PNG " + ancho + "px");
+    comprobar(ancho > 0, "el QR de " + codigo + " se ve en su fila");
   }
-  comprobar(codigosB.length === 2, "se emitieron dos filas");
-  comprobar((await pagina.$$eval("#resultados-hojas img", (imagenes) => imagenes.filter((i) => i.naturalWidth > 0).length)) === 2, "los dos QR se ven");
-  dato("Resumen: " + (await pagina.$eval("#resumen-resultado", (nodo) => nodo.textContent.trim())));
-  await captura("b-emision-qr");
+  comprobar((await textoLinea()).includes("2 emitidas") && (await textoLinea()).includes("2 QR listos"), "la línea informa dos emitidas y sus QR");
+  comprobar((await pagina.locator(".banda-texto").innerText()).trim() === "Versión de prueba: estos QR no verifican en el sitio", "la banda de prueba sigue visible en el resultado");
+  await captura("c-emision");
 
-  paso("C · Una hoja con una fila inválida informa el error y la otra escribe");
-  await abrirLibro(rutas.hojaInvalida);
-  dato("Resumen: " + (await pagina.$eval("#resumen", (nodo) => nodo.textContent.trim())));
-  const selC = await filasDe(tarjetaRevision("Sellos"));
-  comprobar(selC.some((fila) => fila.includes("Con problemas") && fila.includes("Falta empresa")), "la fila sin empresa informa el motivo");
-  comprobar((await pagina.$eval("#resumen", (nodo) => nodo.textContent)).includes("1 con problemas"), "el resumen cuenta la fila con problemas");
-  await captura("c-hoja-invalida");
-  await confirmarEmision();
+  paso("D · Una fila inválida informa el motivo y las demás se emiten");
+  await elegirLibro(rutas.hojaInvalida);
+  const lineaD = await textoLinea();
+  dato("Línea: " + lineaD);
+  comprobar(lineaD.includes("1 con problemas: Falta empresa"), "la línea resume la causa con su conteo");
+  const filasD = await textoTabla();
+  comprobar(filasD.some((fila) => fila.includes("Con problemas") && fila.includes("Falta empresa")), "la fila sin empresa informa el motivo");
+  comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 2 QR", "solo las filas válidas cuentan para emitir");
+  await captura("d-invalida");
+  await emitir();
   await esperarQr(2);
-  const filasC = await pagina.locator("#resultados-hojas tbody tr").allInnerTexts();
-  const codigosC = codigosDe(filasC);
-  comprobar(codigosC.length === 2, "las dos filas válidas se emitieron");
-  comprobar(!filasC.some((fila) => fila.includes("Falta empresa")), "la fila inválida no se emitió");
-  dato("Resumen: " + (await pagina.$eval("#resumen-resultado", (nodo) => nodo.textContent.trim())));
-  comprobar((await admin.listar(tablas.sello, "codigo")).length === inicial.sello + 2, "Sellos escribió su fila válida");
-  await captura("c-resultado");
-
-  paso("D · Una fila ya cargada se marca y no se emite; el interruptor la incluye");
-  await abrirLibro(rutas.dosHojas);
-  const resumenD = await pagina.$eval("#resumen", (nodo) => nodo.textContent.trim());
-  dato("Resumen: " + resumenD);
-  comprobar(resumenD.includes("3 ya cargadas"), "las tres filas quedan marcadas como ya cargadas");
-  comprobar((await pagina.$eval("#escribir", (nodo) => nodo.disabled)) && (await pagina.$eval("#escribir", (nodo) => nodo.textContent)) === "Nada para emitir", "el botón no ofrece emitir nada");
-  comprobar((await filasDe(tarjetaRevision("Capacitaciones"))).every((fila) => fila.includes("Ya cargada")), "Capacitaciones marca sus dos filas");
-  await captura("d-duplicadas");
-  await pagina.click("#incluir");
-  await esperar(150);
-  comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent)) === "Emitir 3 QR", "al incluir, el botón pasa a tres");
-  comprobar((await filasDe(tarjetaRevision("Sellos")))[0].includes("se incluirá"), "la fila incluida lo anuncia");
-  await captura("d-duplicadas-incluir");
-  await pagina.click("#incluir");
-  await esperar(150);
+  const filasD2 = await textoTabla();
+  comprobar(codigosDe(filasD2).length === 2, "las dos filas válidas se emitieron");
+  comprobar(filasD2.some((fila) => fila.includes("Con problemas") && !/CBHE-/.test(fila)), "la fila inválida no se emitió");
+  dato("Línea: " + (await textoLinea()));
+  comprobar((await admin.listar(tablas.sello, "codigo")).length === inicial.sello + 2, "Sellos escribió sus filas válidas");
+  await captura("d-resultado");
 
   paso("E · Una hoja que falla no impide la otra y el reintento escribe solo lo pendiente");
-  await abrirLibro(rutas.reintento);
+  await elegirLibro(rutas.reintento);
   let fallarSello = true;
   const patronFuncion = "**/functions/v1/emitir-planilla";
   await pagina.route(patronFuncion, async (ruta) => {
@@ -307,32 +309,27 @@ try {
     }
     await ruta.continue();
   });
-  await confirmarEmision();
+  await emitir();
   await esperarQr(1);
-  const filasE = await pagina.locator("#resultados-hojas tbody tr").allInnerTexts();
+  const filasE = await textoTabla();
   const codigosE = codigosDe(filasE);
-  dato("Resumen: " + (await pagina.$eval("#resumen-resultado", (nodo) => nodo.textContent.trim())));
+  dato("Línea: " + (await textoLinea()));
   comprobar(codigosE.length === 1 && codigosE[0].startsWith("CBHE-C-"), "Capacitaciones escribió su fila");
-  comprobar(filasE.some((fila) => fila.includes("No se pudo escribir") && fila.includes("HTTP 503")), "Sellos informa el error de su hoja");
-  comprobar((await pagina.locator("#resultados-hojas .alerta").innerText()).includes("La hoja no se escribió"), "la hoja fallida muestra el aviso");
+  comprobar(filasE.some((fila) => fila.includes("Con error") && fila.includes("HTTP 503")), "Sellos informa el error de su fila");
+  comprobar(await pagina.getByRole("button", { name: "Reintentar 1" }).isVisible(), "el reintento se ofrece para la fila pendiente");
   const antes = {
     capacitacion: (await admin.listar(tablas.capacitacion, "codigo")).length,
     sello: (await admin.listar(tablas.sello, "codigo")).length,
   };
   dato("Filas antes del reintento: capacitacion " + antes.capacitacion + " · sello " + antes.sello);
-  await captura("e-hoja-fallida");
+  await captura("e-fallida");
   await pagina.unroute(patronFuncion);
 
-  const tarjetaSello = pagina.locator("#resultados-hojas .hoja").filter({ hasText: "Sellos" });
-  await tarjetaSello.getByRole("button", { name: /Reintentar/ }).click();
-  await esperar(500);
+  await pagina.getByRole("button", { name: "Reintentar 1" }).click();
   await pagina.waitForFunction(
-    () => {
-      const panel = document.getElementById("resultado");
-      return panel.getAttribute("aria-busy") === "false";
-    },
+    () => document.getElementById("tarjeta").getAttribute("aria-busy") === "false",
     null,
-    { timeout: 120000 },
+    { timeout: 180000 },
   );
   await esperarQr(2);
   const despues = {
@@ -342,8 +339,8 @@ try {
   dato("Filas después del reintento: capacitacion " + despues.capacitacion + " · sello " + despues.sello);
   comprobar(despues.capacitacion === antes.capacitacion, "el reintento no repite la hoja ya emitida");
   comprobar(despues.sello === antes.sello + 1, "el reintento escribe solo la fila pendiente");
-  comprobar((await pagina.locator("#resultados-hojas tbody tr").allInnerTexts()).every((fila) => !fila.includes("No se pudo escribir")), "no quedan filas con error");
-  dato("Resumen: " + (await pagina.$eval("#resumen-resultado", (nodo) => nodo.textContent.trim())));
+  comprobar((await textoTabla()).every((fila) => !fila.includes("Con error")), "no quedan filas con error");
+  dato("Línea: " + (await textoLinea()));
   await captura("e-reintento");
 
   paso("F · Limpieza de las filas de prueba");
@@ -359,11 +356,11 @@ try {
 
   paso("Resumen de la aceptación");
   for (const linea of [
-    "a) revisión de un libro de dos hojas desde file:// · a-revision-file.png",
-    "b) emisión con código y QR · b-emision-qr.png",
-    "c) hoja con fila inválida y la otra escribe · c-hoja-invalida.png · c-resultado.png",
-    "d) duplicadas marcadas e interruptor para incluirlas · d-duplicadas.png · d-duplicadas-incluir.png",
-    "e) hoja fallida y reintento solo de lo pendiente · e-hoja-fallida.png · e-reintento.png",
+    "a) apertura desde file:// con la zona de carga y el botón deshabilitado · a-inicio.png · a-plantilla.png",
+    "b) revisión de dos hojas con una fila ya cargada · b-revision.png",
+    "c) emisión con código y QR en la misma tabla · c-emision.png",
+    "d) fila inválida con su causa y el resto emitido · d-invalida.png · d-resultado.png",
+    "e) hoja fallida y reintento solo de lo pendiente · e-fallida.png · e-reintento.png",
     "f) copias vacías · " + tablas.capacitacion + " " + quedan.capacitacion + " · " + tablas.sello + " " + quedan.sello,
   ]) {
     console.log("   " + linea);

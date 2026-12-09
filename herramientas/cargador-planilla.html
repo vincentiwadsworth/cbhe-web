@@ -4,24 +4,24 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>Cargar planillas · CBHE</title>
+    <title>Generador de QR para verificación de certificados CBHE</title>
     <link rel="icon" href="data:," />
     <style>
-/* La página abre por file:// sin el CSS del sitio y fija sus colores acá. `fondo`, `marca` y `texto` toman `background`, `primary` y `on-background` de src/styles/global.css; los grises y los pares de estado son derivados porque el sitio no define borde de tabla ni chip de error. */
+/* La página abre por file:// sin el CSS del sitio y fija sus colores acá. `fondo`, `marca`, `texto` y `suave` toman `background`, `primary`, `on-background` y `on-surface-variant` de src/styles/global.css; los grises y los pares de estado son derivados porque el sitio no define borde de tabla ni chip de error. */
 :root {
   --fondo: #f5f3f4;
-  --superficie: #ffffff;
+  --superficie: #fafbfc;
   --borde: #e3e0e1;
   --borde-tenue: #efecec;
   --borde-control: #d6d1d2;
-  --zona-borde: #74777c;
+  --zona-borde: #b9b5b6;
   --texto: #1b1b1d;
-  --suave: #4b4f55;
+  --suave: #44474c;
   --tenue: #6a6f75;
   --marca: #01406c;
   --marca-hover: #013154;
   --marca-activo: #012640;
-  --marca-suave: #eaf2f9;
+  --marca-suave: #e8f2fb;
   --marca-tenue: #f8fbfd;
   --ok: #17663c;
   --ok-fondo: #e8f5ee;
@@ -34,570 +34,144 @@
   --err-texto: #7c1a15;
   --err-fondo: #fdecea;
   --err-borde: #f0c4c0;
-  --superficie-suave: #fbfafa;
+  --superficie-suave: #f3f2f2;
   --superficie-hover: #f6f5f5;
   --superficie-activa: #eeedec;
-  --radio-panel: 12px;
+  --radio-tarjeta: 12px;
   --radio-control: 8px;
   --radio-chip: 6px;
+  --alto-banda: 2.5rem;
   --fuente: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-
 html { -webkit-text-size-adjust: 100%; }
-
-body {
-  margin: 0 auto;
-  max-width: 76rem;
-  padding: 2rem 1.5rem 3rem;
-  background: var(--fondo);
-  color: var(--texto);
-  font: 400 0.9375rem/1.55 var(--fuente);
-}
-
-h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
-h1 { font-size: 1.5rem; line-height: 1.25; }
-h2 { font-size: 1.0625rem; line-height: 1.3; }
-h3 { font-size: 0.875rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
-
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 400 0.9375rem/1.55 var(--fuente); }
+h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; }
 p { margin: 0; }
-a { color: var(--marca); text-underline-offset: 2px; }
-
+button, input { font: inherit; }
 :focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
-.panel h2:focus, .resumen:focus { outline: none; }
+.linea:focus { outline: none; }
 ::selection { background: var(--marca-suave); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 .iconos { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icono { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
-.icono {
-  width: 1rem;
-  height: 1rem;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+.banda { position: sticky; top: 0; z-index: 20; background: var(--dup-fondo); border-bottom: 1px solid var(--dup-borde); color: var(--dup); font-size: 0.8125rem; font-weight: 600; }
+.banda-texto { max-width: 82rem; min-height: var(--alto-banda); margin: 0 auto; padding: 0.5rem 1.5rem; display: flex; align-items: center; }
 
-/* Cabecera */
+.contenedor { max-width: 82rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+.cabecera { padding-bottom: 1.25rem; border-bottom: 1px solid var(--borde); margin-bottom: 1.5rem; }
+.tarjeta { padding: 1.5rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
 
-.cabecera {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--borde);
-  margin-bottom: 1.75rem;
-}
-
-.cabecera-titulo { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-
-.entorno {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0.5rem;
-  border: 1px solid var(--dup-borde);
-  border-radius: var(--radio-chip);
-  background: var(--dup-fondo);
-  color: var(--dup);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.entorno-punto { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-
-.salud {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-top: 0.25rem;
-  font-size: 0.8125rem;
-  color: var(--suave);
-  white-space: nowrap;
-}
-.salud-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--tenue); flex: none; }
-.salud.conectada .salud-punto { background: var(--ok-punto); }
-.salud.sin-conexion { color: var(--err); }
-.salud.sin-conexion .salud-punto { background: var(--err); }
-
-/* Paneles */
-
-.panel {
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-panel);
-  padding: 1.5rem;
-  margin-bottom: 1rem;
-}
-
-.panel-cabecera {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.25rem;
-  margin-bottom: 1rem;
-}
-.panel-titulo { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-
-.resumen { font-size: 0.875rem; color: var(--suave); font-variant-numeric: tabular-nums; }
-
-/* Zona de carga */
-
-.zona {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-  width: 100%;
-  padding: 2.25rem 1rem;
-  background: var(--superficie);
-  border: 1.5px dashed var(--zona-borde);
-  border-radius: 10px;
-  color: var(--suave);
-  font: inherit;
-  text-align: center;
-  cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
-}
-.zona:hover { border-color: var(--marca); background: var(--marca-tenue); }
-.zona:focus-visible { outline-offset: 3px; }
-.zona-icono {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-bottom: 0.25rem;
-  border-radius: 50%;
-  background: var(--marca-suave);
-  color: var(--marca);
-}
-.zona-icono .icono { width: 20px; height: 20px; }
-.zona-titulo { font-size: 0.9375rem; font-weight: 600; color: var(--texto); }
+.zona { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2rem; padding: 2rem; background: var(--superficie); border: 1.5px dashed var(--zona-borde); border-radius: 10px; transition: border-color 0.15s, background-color 0.15s; }
+.zona.arrastrando { border-color: var(--marca); border-style: solid; background: var(--marca-suave); }
+.zona.leyendo { border-color: var(--marca); border-style: solid; }
+.zona-principal { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.5rem; }
+.zona-icono { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 0.25rem; border-radius: 50%; background: var(--marca-suave); color: var(--marca); }
+.zona-icono .icono { width: 22px; height: 22px; }
+.zona-titulo { font-size: 1.0625rem; font-weight: 600; }
 .zona-ayuda { font-size: 0.8125rem; color: var(--tenue); }
-
-.zona.leyendo { cursor: progress; border-color: var(--marca); border-style: solid; }
-.zona.leyendo .zona-icono .icono { display: none; }
-.zona.leyendo .zona-icono::after {
-  content: "";
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid #c6d6e5;
-  border-top-color: var(--marca);
-  animation: girar 0.7s linear infinite;
-}
-
-.panel.arrastrando .zona { border-color: var(--marca); border-style: solid; background: var(--marca-suave); }
-
-.contrato {
-  display: grid;
-  gap: 0.25rem;
-  margin: 1rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--borde-tenue);
-  font-size: 0.8125rem;
-}
-.contrato div { display: flex; gap: 0.5rem; align-items: baseline; }
-.contrato dt { min-width: 8.5rem; font-weight: 600; color: var(--suave); }
+.zona-contrato { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.75rem; padding-left: 2rem; border-left: 1px solid var(--borde); }
+.contrato-titulo { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tenue); }
+.contrato { display: grid; gap: 0.375rem; margin: 0; font-size: 0.8125rem; }
+.contrato div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.75rem; align-items: baseline; }
+.contrato dt { font-weight: 600; color: var(--suave); }
 .contrato dd { margin: 0; color: var(--tenue); }
-.contrato-nota { margin: 0.375rem 0 0; font-size: 0.75rem; color: var(--tenue); }
-.plantilla-fila { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0.875rem 0 0; }
+.contrato-nota { font-size: 0.75rem; color: var(--tenue); }
 
-/* Mensajes */
-
-.alerta {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  margin-top: 1rem;
-  padding: 0.75rem 0.875rem;
-  border: 1px solid var(--err-borde);
-  border-radius: 10px;
-  background: var(--err-fondo);
-  color: var(--err-texto);
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-.alerta .icono { color: var(--err); margin-top: 1px; }
-.alerta-cuerpo { min-width: 0; }
-.alerta-titulo { font-weight: 600; }
-.alerta-texto { overflow-wrap: anywhere; }
-.alerta-detalle { margin-top: 0.375rem; font-size: 0.8125rem; }
-.alerta-detalle summary { cursor: pointer; font-weight: 600; }
-.alerta-detalle .alerta-codigo { display: block; margin-top: 0.375rem; }
-.alerta-codigo {
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.alerta-accion {
-  margin-top: 0.375rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-.alerta-aviso {
-  border-color: var(--dup-borde);
-  background: var(--dup-fondo);
-  color: var(--dup);
-}
-.alerta-aviso .icono { color: var(--dup); }
-
-.hoja .alerta { margin: 0 0 0.75rem; }
-.aviso { margin: 0 0 0.5rem; font-size: 0.75rem; color: var(--tenue); }
-.vacio-hoja { margin: 0; font-size: 0.8125rem; color: var(--tenue); }
-
-/* Archivo cargado */
-
-.archivo {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0 0 0.875rem;
-  border-bottom: 1px solid var(--borde-tenue);
-}
-.archivo-icono { color: var(--tenue); }
+.archivo { display: flex; align-items: center; gap: 0.875rem; padding-bottom: 1rem; border-bottom: 1px solid var(--borde-tenue); margin-bottom: 1rem; }
+.archivo-icono { width: 1.25rem; height: 1.25rem; color: var(--tenue); }
 .archivo-datos { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.archivo-nombre { font-size: 0.875rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archivo-nombre { font-size: 0.9375rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .archivo-meta { font-size: 0.75rem; color: var(--tenue); font-variant-numeric: tabular-nums; }
 
-/* Hojas y tablas */
+.linea { margin: 0 0 0.75rem; font-size: 0.8125rem; line-height: 1.5; color: var(--suave); font-variant-numeric: tabular-nums; }
+.linea-problemas { color: var(--err); font-weight: 600; }
+.linea-aviso { color: var(--dup); font-weight: 600; }
+.separador { color: var(--borde-control); }
 
-.hoja { padding-bottom: 1.25rem; }
-.hoja + .hoja { padding-top: 1.25rem; border-top: 1px solid var(--borde-tenue); }
-.hoja:last-child { padding-bottom: 0; }
-
-.conteo { font-weight: 400; color: var(--tenue); }
-
-.hoja-cabecera {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.625rem;
-}
-
-.tabla-marco { overflow: visible; }
-
-.tabla {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  table-layout: fixed;
-  font-size: 0.8125rem;
-}
-.tabla th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--borde);
-  background: var(--superficie);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-align: left;
-  color: var(--tenue);
-  white-space: nowrap;
-}
-.tabla td {
-  padding: 0.625rem 0.75rem;
-  border-bottom: 1px solid var(--borde-tenue);
-  vertical-align: top;
-}
+.tabla-marco { overflow-x: auto; }
+.tabla { width: 100%; min-width: 58rem; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 0.8125rem; }
+.tabla th { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--borde); background: var(--superficie); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; color: var(--tenue); white-space: nowrap; }
+.tabla td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--borde-tenue); vertical-align: top; }
 .tabla tbody tr:last-child td { border-bottom: 0; }
 .tabla tbody tr:hover td { background: var(--superficie-suave); }
-.tabla th:first-child, .tabla td:first-child { padding-left: 0; width: 3.25rem; }
+.tabla th:nth-child(1) { width: 3.5rem; }
+.tabla th:nth-child(2) { width: 21%; }
+.tabla th:nth-child(3) { width: 19%; }
+.tabla th:nth-child(4), .tabla th:nth-child(5) { width: 7.75rem; }
+.tabla th:nth-child(6) { width: 13%; }
+.tabla th:nth-child(7) { width: 7.5rem; }
+.tabla th:first-child, .tabla td:first-child { padding-left: 0; }
 .tabla th:last-child, .tabla td:last-child { padding-right: 0; }
-
-.tabla-revision th:nth-child(2) { width: 27%; }
-.tabla-revision th:nth-child(3) { width: 23%; }
-.tabla-revision th:nth-child(4), .tabla-revision th:nth-child(5) { width: 10.5%; }
-.tabla-revision th:nth-child(6) { width: 24%; }
-
-.tabla-resultado th:nth-last-child(3) { width: 18%; }
-.tabla-resultado th:nth-last-child(2) { width: 9.25rem; }
-.tabla-resultado th:last-child { width: 9.25rem; }
 
 .celda-cuerpo { min-width: 0; }
 .celda-numero { color: var(--tenue); font-variant-numeric: tabular-nums; }
 .celda-dato { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabla-resultado td.celda-dato:not(.celda-fecha) { white-space: normal; overflow-wrap: anywhere; }
 .celda-fecha { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dato-vacio { color: var(--tenue); }
+.vacio-tabla { padding: 2rem 0; color: var(--tenue); }
 
-.codigo {
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.01em;
-  color: var(--suave);
-  white-space: nowrap;
-}
+.codigo { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.01em; color: var(--suave); white-space: nowrap; }
 .celda-estado .codigo, .celda-resultado .codigo { display: block; margin-top: 0.25rem; }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.0625rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: var(--radio-chip);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-}
+.chip { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.0625rem 0.5rem; border: 1px solid transparent; border-radius: var(--radio-chip); font-size: 0.75rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .chip-punto { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .chip-lista { color: var(--suave); background: #f1f0f0; border-color: #e4e2e2; }
 .chip-emitido { color: var(--ok); background: var(--ok-fondo); border-color: var(--ok-borde); }
 .chip-duplicada { color: var(--dup); background: var(--dup-fondo); border-color: var(--dup-borde); }
 .chip-error { color: var(--err); background: var(--err-fondo); border-color: var(--err-borde); }
 .chip-leyendo { color: var(--marca); background: var(--marca-suave); border-color: #c9dcf0; }
-
 .chip-nota { margin-left: 0.375rem; font-size: 0.6875rem; font-weight: 600; color: var(--dup); white-space: nowrap; }
 
-.accion-estado {
-  margin-top: 0.25rem;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--err);
-}
-
-.problemas {
-  margin: 0.375rem 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 0.125rem;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--err);
-  overflow-wrap: anywhere;
-}
-
-.detalle-error {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--err);
-  overflow-wrap: anywhere;
-}
-
-/* QR */
+.problemas { margin: 0.375rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.125rem; font-size: 0.75rem; line-height: 1.4; color: var(--err); overflow-wrap: anywhere; }
+.detalle-error { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 0.25rem; font-size: 0.75rem; line-height: 1.4; color: var(--err); overflow-wrap: anywhere; }
 
 .celda-qr { text-align: left; }
-.qr-marco {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 7.625rem;
-  height: 7.625rem;
-  overflow: hidden;
-  border: 1px dashed var(--borde);
-  border-radius: var(--radio-chip);
-  background: var(--superficie);
-}
-.qr-marco:has(img) { border-style: solid; border-color: var(--borde); }
+.qr-marco { position: relative; display: grid; place-items: center; width: 5.5rem; height: 5.5rem; overflow: hidden; border: 1px solid var(--borde); border-radius: var(--radio-chip); background: var(--superficie); }
 .qr-marco a { position: absolute; inset: 0; display: block; }
 .qr-marco img { display: block; width: 100%; height: 100%; }
 .qr-espera { padding: 0.25rem; color: var(--tenue); font-size: 0.6875rem; line-height: 1.2; text-align: center; }
-.qr-vencido { border-style: solid; border-color: var(--dup-borde); background: var(--dup-fondo); }
+.qr-vencido { border-color: var(--dup-borde); background: var(--dup-fondo); }
 .qr-vencido .qr-espera { color: var(--dup); font-weight: 600; }
-.qr-reintento {
-  display: inline-block;
-  margin-top: 0.375rem;
-  padding: 0 0.5rem;
-  min-height: 1.75rem;
-  border: 1px solid var(--dup-borde);
-  border-radius: var(--radio-chip);
-  background: var(--superficie);
-  color: var(--dup);
-  font: inherit;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  cursor: pointer;
-}
+.qr-reintento { display: inline-block; margin-top: 0.375rem; padding: 0 0.5rem; min-height: 1.75rem; border: 1px solid var(--dup-borde); border-radius: var(--radio-chip); background: var(--superficie); color: var(--dup); font: inherit; font-size: 0.6875rem; font-weight: 600; cursor: pointer; }
 .qr-codigo { display: block; margin-top: 0.375rem; }
 
-/* Barra de acciones fija */
+.alerta { display: flex; align-items: flex-start; gap: 0.625rem; margin-top: 1rem; padding: 0.75rem 0.875rem; border: 1px solid var(--err-borde); border-radius: 10px; background: var(--err-fondo); color: var(--err-texto); font-size: 0.875rem; line-height: 1.45; }
+.alerta .icono { color: var(--err); margin-top: 1px; }
+.alerta-cuerpo { min-width: 0; }
+.alerta-texto { overflow-wrap: anywhere; }
+.alerta-accion { margin-top: 0.375rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
-.barra-acciones {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 1.25rem -1.5rem -1.5rem;
-  padding: 1rem 1.5rem;
-  border-top: 1px solid var(--borde);
-  border-radius: 0 0 var(--radio-panel) var(--radio-panel);
-  background: var(--superficie);
-}
-.barra-datos { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; min-width: 0; }
-.barra-resumen { font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.acciones { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.25rem -1.5rem -1.5rem; padding: 0.875rem 1.5rem; border-top: 1px solid var(--borde); border-radius: 0 0 var(--radio-tarjeta) var(--radio-tarjeta); background: var(--superficie); }
+.acciones-datos { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; min-width: 0; }
+.acciones-botones { display: flex; align-items: center; gap: 0.5rem; }
 
-.opcion {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  font-size: 0.875rem;
-  color: var(--suave);
-  cursor: pointer;
-}
+.progreso { margin: 0 0 0.75rem; }
+.progreso-barra { display: block; height: 4px; border-radius: 2px; background: #eceaea; overflow: hidden; }
+#progreso-valor { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--marca); transition: width 0.2s ease-out; }
+
+.opcion { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; font-size: 0.875rem; color: var(--suave); cursor: pointer; }
 .opcion input { width: 16px; height: 16px; margin: 0; accent-color: var(--marca); }
 
-.boton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid transparent;
-  border-radius: var(--radio-control);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
-}
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.5rem 1rem; border: 1px solid transparent; border-radius: var(--radio-control); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
 .boton-primario { background: var(--marca); border-color: var(--marca); color: #ffffff; }
 .boton-primario:hover:not(:disabled) { background: var(--marca-hover); border-color: var(--marca-hover); }
 .boton-primario:active:not(:disabled) { background: var(--marca-activo); }
 .boton-secundario { background: var(--superficie); border-color: var(--borde-control); color: var(--texto); }
 .boton-secundario:hover:not(:disabled) { background: var(--superficie-hover); }
 .boton-secundario:active:not(:disabled) { background: var(--superficie-activa); }
+.boton-chico { min-height: 2rem; padding: 0.25rem 0.625rem; font-size: 0.8125rem; }
 .boton:disabled { background: #f1efef; border-color: #e6e3e3; color: #8d8b8c; cursor: not-allowed; }
 .boton:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
 
-/* Progreso */
-
-.progreso { display: flex; align-items: center; gap: 0.625rem; flex: 1; max-width: 20rem; }
-.progreso-barra { flex: 1; height: 4px; border-radius: 2px; background: #eceaea; overflow: hidden; }
-#progreso-valor { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--marca); transition: width 0.2s ease-out; }
-.progreso-texto { font-size: 0.75rem; color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-/* Diálogo */
-
-.dialogo {
-  width: min(28rem, calc(100vw - 2rem));
-  padding: 1.5rem;
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-panel);
-  background: var(--superficie);
-  color: var(--texto);
-  box-shadow: 0 18px 48px rgba(27, 27, 29, 0.22);
-}
-.dialogo::backdrop { background: rgba(27, 27, 29, 0.42); }
-.dialogo-titulo { margin-bottom: 0.5rem; font-size: 1.0625rem; }
-.dialogo-texto { font-size: 0.9375rem; }
-.dialogo-detalle { margin-top: 0.5rem; font-size: 0.8125rem; color: var(--suave); }
-.dialogo-acciones { display: flex; justify-content: flex-end; gap: 0.625rem; margin-top: 1.25rem; }
-
-.pie { margin-top: 2rem; font-size: 0.75rem; color: var(--tenue); text-align: center; }
-
-@keyframes girar { to { transform: rotate(360deg); } }
-
-@media (max-width: 900px) and (min-width: 701px) {
-  .tabla-marco { overflow-x: auto; }
-}
-
-@media (max-width: 700px) {
-  body { padding: 1.25rem 1rem calc(var(--alto-barra, 0px) + 1rem); }
-  .cabecera { flex-direction: column; gap: 0.5rem; }
-  .panel { padding: 1.125rem; }
-  .panel-cabecera { flex-direction: column; gap: 0.75rem; }
-  .contrato div { flex-direction: column; gap: 0; }
-  .contrato dt { min-width: 0; }
-  .archivo { flex-wrap: wrap; }
-  .archivo .boton { width: 100%; }
-  .progreso { max-width: none; width: 100%; }
-
-  .barra-acciones {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 3;
-    flex-direction: column;
-    align-items: stretch;
-    margin: 0;
-    padding: 0.875rem 1rem calc(0.875rem + env(safe-area-inset-bottom, 0px));
-    border-radius: 0;
-  }
-  .barra-datos { flex-direction: column; align-items: flex-start; gap: 0.375rem; }
-  .barra-acciones .boton-primario { width: 100%; }
-
-  .tabla { min-width: 0; font-size: 0.875rem; }
-  .tabla thead { display: none; }
-  .tabla, .tabla tbody { display: block; }
-  .tabla tbody { display: flex; flex-direction: column; gap: 0.75rem; }
-  .tabla tr {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.875rem;
-    border: 1px solid var(--borde);
-    border-radius: 10px;
-    background: var(--superficie);
-  }
-  .tabla td {
-    display: grid;
-    grid-template-columns: 6.5rem minmax(0, 1fr);
-    gap: 0.5rem;
-    align-items: start;
-    padding: 0.25rem 0;
-    border: 0;
-    white-space: normal;
-    overflow: visible;
-  }
-  .tabla td::before {
-    content: attr(data-etiqueta);
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--tenue);
-    padding-top: 0.125rem;
-  }
-  .tabla td { justify-items: start; }
-  .tabla td.celda-estado, .tabla td.celda-resultado { order: -2; }
-  .tabla td.celda-qr:empty { display: none; }
-  .tabla td.celda-numero { order: -1; }
-  .tabla tbody tr:hover td { background: transparent; }
-  .celda-dato { white-space: normal; overflow-wrap: anywhere; }
-  .celda-qr { justify-items: start; }
-  .qr-marco { width: 7.625rem; height: 7.625rem; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .zona.leyendo .zona-icono::after { animation: none; border-top-color: #c6d6e5; border-right-color: var(--marca); }
   .boton, .zona, #progreso-valor { transition: none; }
 }
-
     </style>
   </head>
   <body>
@@ -605,119 +179,73 @@ a { color: var(--marca); text-underline-offset: 2px; }
       <symbol id="icono-alerta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></symbol>
     </svg>
 
-    <header class="cabecera">
-      <div class="cabecera-titulo">
-        <h1>Cargar planillas</h1>
-        <p class="entorno"><span class="entorno-punto" aria-hidden="true"></span><span id="entorno-texto">Comprobando destino…</span></p>
-      </div>
-      <p id="salud" class="salud" role="status">
-        <span class="salud-punto" aria-hidden="true"></span>
-        <span id="salud-texto">Comprobando base…</span>
-      </p>
-    </header>
+    <div class="banda"><p class="banda-texto">Versión de prueba: estos QR no verifican en el sitio</p></div>
 
-    <main>
-      <section class="panel" id="panel-planilla" aria-labelledby="t-planilla">
-        <div class="panel-cabecera">
-          <h2 id="t-planilla">Planilla</h2>
-        </div>
+    <div class="contenedor">
+      <header class="cabecera">
+        <h1>Generador de QR para verificación de certificados CBHE</h1>
+      </header>
 
-        <div id="preparacion">
-          <button type="button" id="zona" class="zona">
-            <span class="zona-icono" aria-hidden="true">
-              <svg class="icono" viewBox="0 0 24 24"><path d="M12 16V5m0 0 4 4m-4-4L8 9"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-            </span>
-            <span class="zona-titulo" id="zona-titulo">Arrastra la planilla .xlsx o haz clic</span>
-            <span class="zona-ayuda" id="zona-ayuda">Hojas Capacitaciones y Sellos</span>
-          </button>
+      <main>
+        <section class="tarjeta" id="tarjeta" aria-label="Carga de certificados">
+          <div id="carga">
+            <div class="zona" id="zona">
+              <div class="zona-principal">
+                <span class="zona-icono" aria-hidden="true"><svg class="icono" viewBox="0 0 24 24"><path d="M12 16V5m0 0 4 4m-4-4L8 9"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+                <p class="zona-titulo" id="zona-titulo">Soltá la planilla .xlsx</p>
+                <button type="button" id="elegir" class="boton boton-secundario">Elegí el archivo</button>
+              </div>
+              <div class="zona-contrato">
+                <p class="contrato-titulo">Columnas por hoja</p>
+                <dl class="contrato">
+                  <div><dt>Capacitaciones</dt><dd>Cursante* · Capacitación · Emisión* · Expiración</dd></div>
+                  <div><dt>Sellos</dt><dd>Empresa* · Tipo · Emisión* · Expiración</dd></div>
+                </dl>
+                <p class="contrato-nota">* obligatoria</p>
+                <button type="button" id="plantilla" class="boton boton-secundario">Descargar plantilla</button>
+              </div>
+            </div>
+            <input id="archivo" type="file" accept=".xlsx,.xls" hidden />
+          </div>
 
-          <p class="plantilla-fila">
-            <button type="button" id="plantilla" class="boton boton-secundario">Descargar planilla vacía</button>
-            <span class="contrato-nota">Dos hojas con las columnas de abajo; se completa y se suelta acá.</span>
-          </p>
+          <div id="libro" hidden>
+            <div class="archivo">
+              <svg class="icono archivo-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+              <span class="archivo-datos">
+                <span class="archivo-nombre" id="archivo-nombre"></span>
+                <span class="archivo-meta" id="archivo-meta"></span>
+              </span>
+              <button type="button" id="cambiar" class="boton boton-secundario boton-chico">Cambiar archivo</button>
+            </div>
+            <p class="linea" id="linea" tabindex="-1" aria-live="polite"></p>
+            <div class="progreso" id="progreso" hidden><span class="progreso-barra"><span id="progreso-valor"></span></span></div>
+            <div class="tabla-marco" id="tabla-marco" aria-busy="false"></div>
+          </div>
 
           <div id="mensaje" class="alerta" role="alert" hidden>
             <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><use href="#icono-alerta"/></svg>
             <div class="alerta-cuerpo">
               <p id="mensaje-texto" class="alerta-texto"></p>
-              <button type="button" id="reintentar-conexion" class="alerta-accion" hidden>Reintentar conexión</button>
+              <button type="button" id="reintentar-conexion" class="alerta-accion" hidden>Reintentar</button>
             </div>
           </div>
 
-          <dl class="contrato">
-            <div><dt>Capacitaciones</dt><dd>Cursante* · Capacitación · Emisión* · Expiración</dd></div>
-            <div><dt>Sellos</dt><dd>Empresa* · Tipo · Emisión* · Expiración</dd></div>
-          </dl>
-          <p class="contrato-nota">* obligatoria</p>
-        </div>
-
-        <div id="archivo-cargado" class="archivo" hidden>
-          <svg class="icono archivo-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
-          <span class="archivo-datos">
-            <span class="archivo-nombre" id="archivo-nombre"></span>
-            <span class="archivo-meta" id="archivo-meta"></span>
-          </span>
-          <button type="button" class="boton boton-secundario" id="cambiar">Cambiar archivo</button>
-        </div>
-
-        <input id="archivo" type="file" accept=".xlsx,.xls" hidden />
-      </section>
-
-      <section class="panel" id="validacion" aria-labelledby="t-revision" hidden>
-        <div class="panel-cabecera">
-          <div class="panel-titulo">
-            <h2 id="t-revision" tabindex="-1">Revisión</h2>
-            <p id="resumen" class="resumen" aria-live="polite"></p>
+          <div class="acciones">
+            <div class="acciones-datos">
+              <label class="opcion" id="opcion-incluir" for="incluir" hidden>
+                <input id="incluir" type="checkbox" />
+                <span id="incluir-texto">Incluir ya cargadas</span>
+              </label>
+            </div>
+            <div class="acciones-botones">
+              <button id="reintentar" class="boton boton-secundario" type="button" hidden></button>
+              <button id="escribir" class="boton boton-primario" type="button" disabled>Emitir QR</button>
+            </div>
           </div>
-        </div>
-        <div id="faltante" class="alerta alerta-aviso" role="alert" hidden>
-          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><use href="#icono-alerta"/></svg>
-          <div class="alerta-cuerpo">
-            <p class="alerta-titulo" id="faltante-texto"></p>
-            <p class="alerta-texto" id="faltante-detalle"></p>
-          </div>
-        </div>
-        <div id="hojas" class="hojas"></div>
-        <div id="barra-acciones" class="barra-acciones">
-          <div class="barra-datos">
-            <p id="barra-resumen" class="barra-resumen"></p>
-            <label class="opcion" for="incluir">
-              <input id="incluir" type="checkbox" />
-              <span id="incluir-texto">Incluir ya cargadas</span>
-            </label>
-          </div>
-          <button id="escribir" class="boton boton-primario" type="button"></button>
-        </div>
-      </section>
+        </section>
+      </main>
+    </div>
 
-      <section class="panel" id="resultado" aria-labelledby="t-resultado" hidden aria-busy="false">
-        <div class="panel-cabecera">
-          <div class="panel-titulo">
-            <h2 id="t-resultado" tabindex="-1">Resultado</h2>
-            <p id="resumen-resultado" class="resumen" tabindex="-1" aria-live="polite"></p>
-          </div>
-          <div class="progreso" id="progreso" role="status" hidden>
-            <span class="progreso-barra"><span id="progreso-valor"></span></span>
-            <span class="progreso-texto" id="progreso-texto"></span>
-          </div>
-        </div>
-        <div id="resultados-hojas" class="hojas"></div>
-      </section>
-    </main>
-
-    <footer class="pie">Carga certificados en la base · cbhe.org.bo</footer>
-
-    <dialog id="dialogo" class="dialogo" aria-labelledby="dialogo-titulo">
-      <h2 id="dialogo-titulo" class="dialogo-titulo"></h2>
-      <p id="dialogo-texto" class="dialogo-texto"></p>
-      <p id="dialogo-detalle" class="dialogo-detalle" hidden></p>
-      <div class="dialogo-acciones">
-        <button type="button" class="boton boton-secundario" id="dialogo-cancelar">Cancelar</button>
-        <button type="button" class="boton boton-primario" id="dialogo-aceptar"></button>
-      </div>
-    </dialog>
-
-    <!-- SheetJS 0.20.3 (Apache-2.0): lee el .xlsx sin red. El bundle conserva su encabezado de licencia. -->
     <script>
 /*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
 var DO_NOT_EXPORT_CODEPAGE=true;var cptable={version:"1.15.0"};cptable[437]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[620]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàąçêëèïîćÄĄĘęłôöĆûùŚÖÜ¢Ł¥śƒŹŻóÓńŃźż¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[737]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρσςτυφχψ░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀ωάέήϊίόύϋώΆΈΉΊΌΎΏ±≥≤ΪΫ÷≈°∙·√ⁿ²■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[850]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´­±‗¾¶§÷¸°¨·¹³²■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[852]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäůćçłëŐőîŹÄĆÉĹĺôöĽľŚśÖÜŤťŁ×čáíóúĄąŽžĘę¬źČş«»░▒▓│┤ÁÂĚŞ╣║╗╝Żż┐└┴┬├─┼Ăă╚╔╩╦╠═╬¤đĐĎËďŇÍÎě┘┌█▄ŢŮ▀ÓßÔŃńňŠšŔÚŕŰýÝţ´­˝˛ˇ˘§÷¸°¨˙űŘř■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[857]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîıÄÅÉæÆôöòûùİÖÜø£ØŞşáíóúñÑĞğ¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ºªÊËÈ�ÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµ�×ÚÛÙìÿ¯´­±�¾¶§÷¸°¨·¹³²■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[861]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèÐðÞÄÅÉæÆôöþûÝýÖÜø£Ø₧ƒáíóúÁÍÓÚ¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[865]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø₧ƒáíóúñÑªº¿⌐¬½¼¡«¤░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[866]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмноп░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀рстуфхцчшщъыьэюяЁёЄєЇїЎў°∙·√№¤■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[874]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~€����…�����������‘’“”•–—�������� กขฃคฅฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรฤลฦวศษสหฬอฮฯะัาำิีึืฺุู����฿เแโใไๅๆ็่้๊๋์ํ๎๏๐๑๒๓๔๕๖๗๘๙๚๛����",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[895]=function(){var e="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ČüéďäĎŤčěĚĹÍľǪÄÁÉžŽôöÓůÚýÖÜŠĽÝŘťáíóúňŇŮÔšřŕŔ¼§«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ",r=[],t={};for(var a=0;a!=e.length;++a){if(e.charCodeAt(a)!==65533)t[e.charAt(a)]=a;r[a]=e.charAt(a)}return{enc:t,dec:r}}();cptable[932]=function(){var e=[],r={},t=[],a;t[0]="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~���������������������������������｡｢｣､･ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝﾞﾟ��������������������������������".split("");for(a=0;a!=t[0].length;++a)if(t[0][a].charCodeAt(0)!==65533){r[t[0][a]]=0+a;e[0+a]=t[0][a]}t[129]="����������������������������������������������������������������　、。，．・：；？！゛゜´｀¨＾￣＿ヽヾゝゞ〃仝々〆〇ー―‐／＼～∥｜…‥‘’“”（）〔〕［］｛｝〈〉《》「」『』【】＋－±×�÷＝≠＜＞≦≧∞∴♂♀°′″℃￥＄￠￡％＃＆＊＠§☆★○●◎◇◆□■△▲▽▼※〒→←↑↓〓�����������∈∋⊆⊇⊂⊃∪∩��������∧∨￢⇒⇔∀∃�����������∠⊥⌒∂∇≡≒≪≫√∽∝∵∫∬�������Å‰♯♭♪†‡¶����◯���".split("");for(a=0;a!=t[129].length;++a)if(t[129][a].charCodeAt(0)!==65533){r[t[129][a]]=33024+a;e[33024+a]=t[129][a]}t[130]="�������������������������������������������������������������������������������０１２３４５６７８９�������ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ�������ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ����ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞただちぢっつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろゎわゐゑをん��������������".split("");for(a=0;a!=t[130].length;++a)if(t[130][a].charCodeAt(0)!==65533){r[t[130][a]]=33280+a;e[33280+a]=t[130][a]}t[131]="����������������������������������������������������������������ァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトドナニヌネノハバパヒビピフブプヘベペホボポマミ�ムメモャヤュユョヨラリルレロヮワヰヱヲンヴヵヶ��������ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ��������αβγδεζηθικλμνξοπρστυφχψω�����������������������������������������".split("");for(a=0;a!=t[131].length;++a)if(t[131][a].charCodeAt(0)!==65533){r[t[131][a]]=33536+a;e[33536+a]=t[131][a]}t[132]="����������������������������������������������������������������АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ���������������абвгдеёжзийклмн�опрстуфхцчшщъыьэюя�������������─│┌┐┘└├┬┤┴┼━┃┏┓┛┗┣┳┫┻╋┠┯┨┷┿┝┰┥┸╂�����������������������������������������������������������������".split("");for(a=0;a!=t[132].length;++a)if(t[132][a].charCodeAt(0)!==65533){r[t[132][a]]=33792+a;e[33792+a]=t[132][a]}t[135]="����������������������������������������������������������������①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ�㍉㌔㌢㍍㌘㌧㌃㌶㍑㍗㌍㌦㌣㌫㍊㌻㎜㎝㎞㎎㎏㏄㎡��������㍻�〝〟№㏍℡㊤㊥㊦㊧㊨㈱㈲㈹㍾㍽㍼≒≡∫∮∑√⊥∠∟⊿∵∩∪���������������������������������������������������������������������������������������������������".split("");for(a=0;a!=t[135].length;++a)if(t[135][a].charCodeAt(0)!==65533){r[t[135][a]]=34560+a;e[34560+a]=t[135][a]}t[136]="���������������������������������������������������������������������������������������������������������������������������������������������������������������亜唖娃阿哀愛挨姶逢葵茜穐悪握渥旭葦芦鯵梓圧斡扱宛姐虻飴絢綾鮎或粟袷安庵按暗案闇鞍杏以伊位依偉囲夷委威尉惟意慰易椅為畏異移維緯胃萎衣謂違遺医井亥域育郁磯一壱溢逸稲茨芋鰯允印咽員因姻引飲淫胤蔭���".split("");for(a=0;a!=t[136].length;++a)if(t[136][a].charCodeAt(0)!==65533){r[t[136][a]]=34816+a;e[34816+a]=t[136][a]}t[137]="����������������������������������������������������������������院陰隠韻吋右宇烏羽迂雨卯鵜窺丑碓臼渦嘘唄欝蔚鰻姥厩浦瓜閏噂云運雲荏餌叡営嬰影映曳栄永泳洩瑛盈穎頴英衛詠鋭液疫益駅悦謁越閲榎厭円�園堰奄宴延怨掩援沿演炎焔煙燕猿縁艶苑薗遠鉛鴛塩於汚甥凹央奥往応押旺横欧殴王翁襖鴬鴎黄岡沖荻億屋憶臆桶牡乙俺卸恩温穏音下化仮何伽価佳加可嘉夏嫁家寡科暇果架歌河火珂禍禾稼箇花苛茄荷華菓蝦課嘩貨迦過霞蚊俄峨我牙画臥芽蛾賀雅餓駕介会解回塊壊廻快怪悔恢懐戒拐改���".split("");for(a=0;a!=t[137].length;++a)if(t[137][a].charCodeAt(0)!==65533){r[t[137][a]]=35072+a;e[35072+a]=t[137][a]}t[138]="����������������������������������������������������������������魁晦械海灰界皆絵芥蟹開階貝凱劾外咳害崖慨概涯碍蓋街該鎧骸浬馨蛙垣柿蛎鈎劃嚇各廓拡撹格核殻獲確穫覚角赫較郭閣隔革学岳楽額顎掛笠樫�橿梶鰍潟割喝恰括活渇滑葛褐轄且鰹叶椛樺鞄株兜竃蒲釜鎌噛鴨栢茅萱粥刈苅瓦乾侃冠寒刊勘勧巻喚堪姦完官寛干幹患感慣憾換敢柑桓棺款歓汗漢澗潅環甘監看竿管簡緩缶翰肝艦莞観諌貫還鑑間閑関陥韓館舘丸含岸巌玩癌眼岩翫贋雁頑顔願企伎危喜器基奇嬉寄岐希幾忌揮机旗既期棋棄���".split("");for(a=0;a!=t[138].length;++a)if(t[138][a].charCodeAt(0)!==65533){r[t[138][a]]=35328+a;e[35328+a]=t[138][a]}t[139]="����������������������������������������������������������������機帰毅気汽畿祈季稀紀徽規記貴起軌輝飢騎鬼亀偽儀妓宜戯技擬欺犠疑祇義蟻誼議掬菊鞠吉吃喫桔橘詰砧杵黍却客脚虐逆丘久仇休及吸宮弓急救�朽求汲泣灸球究窮笈級糾給旧牛去居巨拒拠挙渠虚許距鋸漁禦魚亨享京供侠僑兇競共凶協匡卿叫喬境峡強彊怯恐恭挟教橋況狂狭矯胸脅興蕎郷鏡響饗驚仰凝尭暁業局曲極玉桐粁僅勤均巾錦斤欣欽琴禁禽筋緊芹菌衿襟謹近金吟銀九倶句区狗玖矩苦躯駆駈駒具愚虞喰空偶寓遇隅串櫛釧屑屈���".split("");for(a=0;a!=t[139].length;++a)if(t[139][a].charCodeAt(0)!==65533){r[t[139][a]]=35584+a;e[35584+a]=t[139][a]}t[140]="����������������������������������������������������������������掘窟沓靴轡窪熊隈粂栗繰桑鍬勲君薫訓群軍郡卦袈祁係傾刑兄啓圭珪型契形径恵慶慧憩掲携敬景桂渓畦稽系経継繋罫茎荊蛍計詣警軽頚鶏芸迎鯨�劇戟撃激隙桁傑欠決潔穴結血訣月件倹倦健兼券剣喧圏堅嫌建憲懸拳捲検権牽犬献研硯絹県肩見謙賢軒遣鍵険顕験鹸元原厳幻弦減源玄現絃舷言諺限乎個古呼固姑孤己庫弧戸故枯湖狐糊袴股胡菰虎誇跨鈷雇顧鼓五互伍午呉吾娯後御悟梧檎瑚碁語誤護醐乞鯉交佼侯候倖光公功効勾厚口向���".split("");for(a=0;a!=t[140].length;++a)if(t[140][a].charCodeAt(0)!==65533){r[t[140][a]]=35840+a;e[35840+a]=t[140][a]}t[141]="����������������������������������������������������������������后喉坑垢好孔孝宏工巧巷幸広庚康弘恒慌抗拘控攻昂晃更杭校梗構江洪浩港溝甲皇硬稿糠紅紘絞綱耕考肯肱腔膏航荒行衡講貢購郊酵鉱砿鋼閤降�項香高鴻剛劫号合壕拷濠豪轟麹克刻告国穀酷鵠黒獄漉腰甑忽惚骨狛込此頃今困坤墾婚恨懇昏昆根梱混痕紺艮魂些佐叉唆嵯左差査沙瑳砂詐鎖裟坐座挫債催再最哉塞妻宰彩才採栽歳済災采犀砕砦祭斎細菜裁載際剤在材罪財冴坂阪堺榊肴咲崎埼碕鷺作削咋搾昨朔柵窄策索錯桜鮭笹匙冊刷���".split("");for(a=0;a!=t[141].length;++a)if(t[141][a].charCodeAt(0)!==65533){r[t[141][a]]=36096+a;e[36096+a]=t[141][a]}t[142]="����������������������������������������������������������������察拶撮擦札殺薩雑皐鯖捌錆鮫皿晒三傘参山惨撒散桟燦珊産算纂蚕讃賛酸餐斬暫残仕仔伺使刺司史嗣四士始姉姿子屍市師志思指支孜斯施旨枝止�死氏獅祉私糸紙紫肢脂至視詞詩試誌諮資賜雌飼歯事似侍児字寺慈持時次滋治爾璽痔磁示而耳自蒔辞汐鹿式識鴫竺軸宍雫七叱執失嫉室悉湿漆疾質実蔀篠偲柴芝屡蕊縞舎写射捨赦斜煮社紗者謝車遮蛇邪借勺尺杓灼爵酌釈錫若寂弱惹主取守手朱殊狩珠種腫趣酒首儒受呪寿授樹綬需囚収周���".split("");for(a=0;a!=t[142].length;++a)if(t[142][a].charCodeAt(0)!==65533){r[t[142][a]]=36352+a;e[36352+a]=t[142][a]}t[143]="����������������������������������������������������������������宗就州修愁拾洲秀秋終繍習臭舟蒐衆襲讐蹴輯週酋酬集醜什住充十従戎柔汁渋獣縦重銃叔夙宿淑祝縮粛塾熟出術述俊峻春瞬竣舜駿准循旬楯殉淳�準潤盾純巡遵醇順処初所暑曙渚庶緒署書薯藷諸助叙女序徐恕鋤除傷償勝匠升召哨商唱嘗奨妾娼宵将小少尚庄床廠彰承抄招掌捷昇昌昭晶松梢樟樵沼消渉湘焼焦照症省硝礁祥称章笑粧紹肖菖蒋蕉衝裳訟証詔詳象賞醤鉦鍾鐘障鞘上丈丞乗冗剰城場壌嬢常情擾条杖浄状畳穣蒸譲醸錠嘱埴飾���".split("");for(a=0;a!=t[143].length;++a)if(t[143][a].charCodeAt(0)!==65533){r[t[143][a]]=36608+a;e[36608+a]=t[143][a]}t[144]="����������������������������������������������������������������拭植殖燭織職色触食蝕辱尻伸信侵唇娠寝審心慎振新晋森榛浸深申疹真神秦紳臣芯薪親診身辛進針震人仁刃塵壬尋甚尽腎訊迅陣靭笥諏須酢図厨�逗吹垂帥推水炊睡粋翠衰遂酔錐錘随瑞髄崇嵩数枢趨雛据杉椙菅頗雀裾澄摺寸世瀬畝是凄制勢姓征性成政整星晴棲栖正清牲生盛精聖声製西誠誓請逝醒青静斉税脆隻席惜戚斥昔析石積籍績脊責赤跡蹟碩切拙接摂折設窃節説雪絶舌蝉仙先千占宣専尖川戦扇撰栓栴泉浅洗染潜煎煽旋穿箭線���".split("");for(a=0;a!=t[144].length;++a)if(t[144][a].charCodeAt(0)!==65533){r[t[144][a]]=36864+a;e[36864+a]=t[144][a]}t[145]="����������������������������������������������������������������繊羨腺舛船薦詮賎践選遷銭銑閃鮮前善漸然全禅繕膳糎噌塑岨措曾曽楚狙疏疎礎祖租粗素組蘇訴阻遡鼠僧創双叢倉喪壮奏爽宋層匝惣想捜掃挿掻�操早曹巣槍槽漕燥争痩相窓糟総綜聡草荘葬蒼藻装走送遭鎗霜騒像増憎臓蔵贈造促側則即息捉束測足速俗属賊族続卒袖其揃存孫尊損村遜他多太汰詑唾堕妥惰打柁舵楕陀駄騨体堆対耐岱帯待怠態戴替泰滞胎腿苔袋貸退逮隊黛鯛代台大第醍題鷹滝瀧卓啄宅托択拓沢濯琢託鐸濁諾茸凧蛸只���".split("");for(a=0;a!=t[145].length;++a)if(t[145][a].charCodeAt(0)!==65533){r[t[145][a]]=37120+a;e[37120+a]=t[145][a]}t[146]="����������������������������������������������������������������叩但達辰奪脱巽竪辿棚谷狸鱈樽誰丹単嘆坦担探旦歎淡湛炭短端箪綻耽胆蛋誕鍛団壇弾断暖檀段男談値知地弛恥智池痴稚置致蜘遅馳築畜竹筑蓄�逐秩窒茶嫡着中仲宙忠抽昼柱注虫衷註酎鋳駐樗瀦猪苧著貯丁兆凋喋寵帖帳庁弔張彫徴懲挑暢朝潮牒町眺聴脹腸蝶調諜超跳銚長頂鳥勅捗直朕沈珍賃鎮陳津墜椎槌追鎚痛通塚栂掴槻佃漬柘辻蔦綴鍔椿潰坪壷嬬紬爪吊釣鶴亭低停偵剃貞呈堤定帝底庭廷弟悌抵挺提梯汀碇禎程締艇訂諦蹄逓���".split("");for(a=0;a!=t[146].length;++a)if(t[146][a].charCodeAt(0)!==65533){r[t[146][a]]=37376+a;e[37376+a]=t[146][a]}t[147]="����������������������������������������������������������������邸鄭釘鼎泥摘擢敵滴的笛適鏑溺哲徹撤轍迭鉄典填天展店添纏甜貼転顛点伝殿澱田電兎吐堵塗妬屠徒斗杜渡登菟賭途都鍍砥砺努度土奴怒倒党冬�凍刀唐塔塘套宕島嶋悼投搭東桃梼棟盗淘湯涛灯燈当痘祷等答筒糖統到董蕩藤討謄豆踏逃透鐙陶頭騰闘働動同堂導憧撞洞瞳童胴萄道銅峠鴇匿得徳涜特督禿篤毒独読栃橡凸突椴届鳶苫寅酉瀞噸屯惇敦沌豚遁頓呑曇鈍奈那内乍凪薙謎灘捺鍋楢馴縄畷南楠軟難汝二尼弐迩匂賑肉虹廿日乳入���".split("");for(a=0;a!=t[147].length;++a)if(t[147][a].charCodeAt(0)!==65533){r[t[147][a]]=37632+a;e[37632+a]=t[147][a]}t[148]="����������������������������������������������������������������如尿韮任妊忍認濡禰祢寧葱猫熱年念捻撚燃粘乃廼之埜嚢悩濃納能脳膿農覗蚤巴把播覇杷波派琶破婆罵芭馬俳廃拝排敗杯盃牌背肺輩配倍培媒梅�楳煤狽買売賠陪這蝿秤矧萩伯剥博拍柏泊白箔粕舶薄迫曝漠爆縛莫駁麦函箱硲箸肇筈櫨幡肌畑畠八鉢溌発醗髪伐罰抜筏閥鳩噺塙蛤隼伴判半反叛帆搬斑板氾汎版犯班畔繁般藩販範釆煩頒飯挽晩番盤磐蕃蛮匪卑否妃庇彼悲扉批披斐比泌疲皮碑秘緋罷肥被誹費避非飛樋簸備尾微枇毘琵眉美���".split("");for(a=0;a!=t[148].length;++a)if(t[148][a].charCodeAt(0)!==65533){r[t[148][a]]=37888+a;e[37888+a]=t[148][a]}t[149]="����������������������������������������������������������������鼻柊稗匹疋髭彦膝菱肘弼必畢筆逼桧姫媛紐百謬俵彪標氷漂瓢票表評豹廟描病秒苗錨鋲蒜蛭鰭品彬斌浜瀕貧賓頻敏瓶不付埠夫婦富冨布府怖扶敷�斧普浮父符腐膚芙譜負賦赴阜附侮撫武舞葡蕪部封楓風葺蕗伏副復幅服福腹複覆淵弗払沸仏物鮒分吻噴墳憤扮焚奮粉糞紛雰文聞丙併兵塀幣平弊柄並蔽閉陛米頁僻壁癖碧別瞥蔑箆偏変片篇編辺返遍便勉娩弁鞭保舗鋪圃捕歩甫補輔穂募墓慕戊暮母簿菩倣俸包呆報奉宝峰峯崩庖抱捧放方朋���".split("");for(a=0;a!=t[149].length;++a)if(t[149][a].charCodeAt(0)!==65533){r[t[149][a]]=38144+a;e[38144+a]=t[149][a]}t[150]="����������������������������������������������������������������法泡烹砲縫胞芳萌蓬蜂褒訪豊邦鋒飽鳳鵬乏亡傍剖坊妨帽忘忙房暴望某棒冒紡肪膨謀貌貿鉾防吠頬北僕卜墨撲朴牧睦穆釦勃没殆堀幌奔本翻凡盆�摩磨魔麻埋妹昧枚毎哩槙幕膜枕鮪柾鱒桝亦俣又抹末沫迄侭繭麿万慢満漫蔓味未魅巳箕岬密蜜湊蓑稔脈妙粍民眠務夢無牟矛霧鵡椋婿娘冥名命明盟迷銘鳴姪牝滅免棉綿緬面麺摸模茂妄孟毛猛盲網耗蒙儲木黙目杢勿餅尤戻籾貰問悶紋門匁也冶夜爺耶野弥矢厄役約薬訳躍靖柳薮鑓愉愈油癒���".split("");for(a=0;a!=t[150].length;++a)if(t[150][a].charCodeAt(0)!==65533){r[t[150][a]]=38400+a;e[38400+a]=t[150][a]}t[151]="����������������������������������������������������������������諭輸唯佑優勇友宥幽悠憂揖有柚湧涌猶猷由祐裕誘遊邑郵雄融夕予余与誉輿預傭幼妖容庸揚揺擁曜楊様洋溶熔用窯羊耀葉蓉要謡踊遥陽養慾抑欲�沃浴翌翼淀羅螺裸来莱頼雷洛絡落酪乱卵嵐欄濫藍蘭覧利吏履李梨理璃痢裏裡里離陸律率立葎掠略劉流溜琉留硫粒隆竜龍侶慮旅虜了亮僚両凌寮料梁涼猟療瞭稜糧良諒遼量陵領力緑倫厘林淋燐琳臨輪隣鱗麟瑠塁涙累類令伶例冷励嶺怜玲礼苓鈴隷零霊麗齢暦歴列劣烈裂廉恋憐漣煉簾練聯���".split("");for(a=0;a!=t[151].length;++a)if(t[151][a].charCodeAt(0)!==65533){r[t[151][a]]=38656+a;e[38656+a]=t[151][a]}t[152]="����������������������������������������������������������������蓮連錬呂魯櫓炉賂路露労婁廊弄朗楼榔浪漏牢狼篭老聾蝋郎六麓禄肋録論倭和話歪賄脇惑枠鷲亙亘鰐詫藁蕨椀湾碗腕��������������������������������������������弌丐丕个丱丶丼丿乂乖乘亂亅豫亊舒弍于亞亟亠亢亰亳亶从仍仄仆仂仗仞仭仟价伉佚估佛佝佗佇佶侈侏侘佻佩佰侑佯來侖儘俔俟俎俘俛俑俚俐俤俥倚倨倔倪倥倅伜俶倡倩倬俾俯們倆偃假會偕偐偈做偖偬偸傀傚傅傴傲���".split("");for(a=0;a!=t[152].length;++a)if(t[152][a].charCodeAt(0)!==65533){r[t[152][a]]=38912+a;e[38912+a]=t[152][a]}t[153]="����������������������������������������������������������������僉僊傳僂僖僞僥僭僣僮價僵儉儁儂儖儕儔儚儡儺儷儼儻儿兀兒兌兔兢竸兩兪兮冀冂囘册冉冏冑冓冕冖冤冦冢冩冪冫决冱冲冰况冽凅凉凛几處凩凭�凰凵凾刄刋刔刎刧刪刮刳刹剏剄剋剌剞剔剪剴剩剳剿剽劍劔劒剱劈劑辨辧劬劭劼劵勁勍勗勞勣勦飭勠勳勵勸勹匆匈甸匍匐匏匕匚匣匯匱匳匸區卆卅丗卉卍凖卞卩卮夘卻卷厂厖厠厦厥厮厰厶參簒雙叟曼燮叮叨叭叺吁吽呀听吭吼吮吶吩吝呎咏呵咎呟呱呷呰咒呻咀呶咄咐咆哇咢咸咥咬哄哈咨���".split("");for(a=0;a!=t[153].length;++a)if(t[153][a].charCodeAt(0)!==65533){r[t[153][a]]=39168+a;e[39168+a]=t[153][a]}t[154]="����������������������������������������������������������������咫哂咤咾咼哘哥哦唏唔哽哮哭哺哢唹啀啣啌售啜啅啖啗唸唳啝喙喀咯喊喟啻啾喘喞單啼喃喩喇喨嗚嗅嗟嗄嗜嗤嗔嘔嗷嘖嗾嗽嘛嗹噎噐營嘴嘶嘲嘸�噫噤嘯噬噪嚆嚀嚊嚠嚔嚏嚥嚮嚶嚴囂嚼囁囃囀囈囎囑囓囗囮囹圀囿圄圉圈國圍圓團圖嗇圜圦圷圸坎圻址坏坩埀垈坡坿垉垓垠垳垤垪垰埃埆埔埒埓堊埖埣堋堙堝塲堡塢塋塰毀塒堽塹墅墹墟墫墺壞墻墸墮壅壓壑壗壙壘壥壜壤壟壯壺壹壻壼壽夂夊夐夛梦夥夬夭夲夸夾竒奕奐奎奚奘奢奠奧奬奩���".split("");for(a=0;a!=t[154].length;++a)if(t[154][a].charCodeAt(0)!==65533){r[t[154][a]]=39424+a;e[39424+a]=t[154][a]}t[155]="����������������������������������������������������������������奸妁妝佞侫妣妲姆姨姜妍姙姚娥娟娑娜娉娚婀婬婉娵娶婢婪媚媼媾嫋嫂媽嫣嫗嫦嫩嫖嫺嫻嬌嬋嬖嬲嫐嬪嬶嬾孃孅孀孑孕孚孛孥孩孰孳孵學斈孺宀�它宦宸寃寇寉寔寐寤實寢寞寥寫寰寶寳尅將專對尓尠尢尨尸尹屁屆屎屓屐屏孱屬屮乢屶屹岌岑岔妛岫岻岶岼岷峅岾峇峙峩峽峺峭嶌峪崋崕崗嵜崟崛崑崔崢崚崙崘嵌嵒嵎嵋嵬嵳嵶嶇嶄嶂嶢嶝嶬嶮嶽嶐嶷嶼巉巍巓巒巖巛巫已巵帋帚帙帑帛帶帷幄幃幀幎幗幔幟幢幤幇幵并幺麼广庠廁廂廈廐廏���".split("");for(a=0;a!=t[155].length;++a)if(t[155][a].charCodeAt(0)!==65533){r[t[155][a]]=39680+a;e[39680+a]=t[155][a]}t[156]="����������������������������������������������������������������廖廣廝廚廛廢廡廨廩廬廱廳廰廴廸廾弃弉彝彜弋弑弖弩弭弸彁彈彌彎弯彑彖彗彙彡彭彳彷徃徂彿徊很徑徇從徙徘徠徨徭徼忖忻忤忸忱忝悳忿怡恠�怙怐怩怎怱怛怕怫怦怏怺恚恁恪恷恟恊恆恍恣恃恤恂恬恫恙悁悍惧悃悚悄悛悖悗悒悧悋惡悸惠惓悴忰悽惆悵惘慍愕愆惶惷愀惴惺愃愡惻惱愍愎慇愾愨愧慊愿愼愬愴愽慂慄慳慷慘慙慚慫慴慯慥慱慟慝慓慵憙憖憇憬憔憚憊憑憫憮懌懊應懷懈懃懆憺懋罹懍懦懣懶懺懴懿懽懼懾戀戈戉戍戌戔戛���".split("");for(a=0;a!=t[156].length;++a)if(t[156][a].charCodeAt(0)!==65533){r[t[156][a]]=39936+a;e[39936+a]=t[156][a]}t[157]="����������������������������������������������������������������戞戡截戮戰戲戳扁扎扞扣扛扠扨扼抂抉找抒抓抖拔抃抔拗拑抻拏拿拆擔拈拜拌拊拂拇抛拉挌拮拱挧挂挈拯拵捐挾捍搜捏掖掎掀掫捶掣掏掉掟掵捫�捩掾揩揀揆揣揉插揶揄搖搴搆搓搦搶攝搗搨搏摧摯摶摎攪撕撓撥撩撈撼據擒擅擇撻擘擂擱擧舉擠擡抬擣擯攬擶擴擲擺攀擽攘攜攅攤攣攫攴攵攷收攸畋效敖敕敍敘敞敝敲數斂斃變斛斟斫斷旃旆旁旄旌旒旛旙无旡旱杲昊昃旻杳昵昶昴昜晏晄晉晁晞晝晤晧晨晟晢晰暃暈暎暉暄暘暝曁暹曉暾暼���".split("");for(a=0;a!=t[157].length;++a)if(t[157][a].charCodeAt(0)!==65533){r[t[157][a]]=40192+a;e[40192+a]=t[157][a]}t[158]="����������������������������������������������������������������曄暸曖曚曠昿曦曩曰曵曷朏朖朞朦朧霸朮朿朶杁朸朷杆杞杠杙杣杤枉杰枩杼杪枌枋枦枡枅枷柯枴柬枳柩枸柤柞柝柢柮枹柎柆柧檜栞框栩桀桍栲桎�梳栫桙档桷桿梟梏梭梔條梛梃檮梹桴梵梠梺椏梍桾椁棊椈棘椢椦棡椌棍棔棧棕椶椒椄棗棣椥棹棠棯椨椪椚椣椡棆楹楷楜楸楫楔楾楮椹楴椽楙椰楡楞楝榁楪榲榮槐榿槁槓榾槎寨槊槝榻槃榧樮榑榠榜榕榴槞槨樂樛槿權槹槲槧樅榱樞槭樔槫樊樒櫁樣樓橄樌橲樶橸橇橢橙橦橈樸樢檐檍檠檄檢檣���".split("");for(a=0;a!=t[158].length;++a)if(t[158][a].charCodeAt(0)!==65533){r[t[158][a]]=40448+a;e[40448+a]=t[158][a]}t[159]="����������������������������������������������������������������檗蘗檻櫃櫂檸檳檬櫞櫑櫟檪櫚櫪櫻欅蘖櫺欒欖鬱欟欸欷盜欹飮歇歃歉歐歙歔歛歟歡歸歹歿殀殄殃殍殘殕殞殤殪殫殯殲殱殳殷殼毆毋毓毟毬毫毳毯�麾氈氓气氛氤氣汞汕汢汪沂沍沚沁沛汾汨汳沒沐泄泱泓沽泗泅泝沮沱沾沺泛泯泙泪洟衍洶洫洽洸洙洵洳洒洌浣涓浤浚浹浙涎涕濤涅淹渕渊涵淇淦涸淆淬淞淌淨淒淅淺淙淤淕淪淮渭湮渮渙湲湟渾渣湫渫湶湍渟湃渺湎渤滿渝游溂溪溘滉溷滓溽溯滄溲滔滕溏溥滂溟潁漑灌滬滸滾漿滲漱滯漲滌���".split("");for(a=0;a!=t[159].length;++a)if(t[159][a].charCodeAt(0)!==65533){r[t[159][a]]=40704+a;e[40704+a]=t[159][a]}t[224]="����������������������������������������������������������������漾漓滷澆潺潸澁澀潯潛濳潭澂潼潘澎澑濂潦澳澣澡澤澹濆澪濟濕濬濔濘濱濮濛瀉瀋濺瀑瀁瀏濾瀛瀚潴瀝瀘瀟瀰瀾瀲灑灣炙炒炯烱炬炸炳炮烟烋烝�烙焉烽焜焙煥煕熈煦煢煌煖煬熏燻熄熕熨熬燗熹熾燒燉燔燎燠燬燧燵燼燹燿爍爐爛爨爭爬爰爲爻爼爿牀牆牋牘牴牾犂犁犇犒犖犢犧犹犲狃狆狄狎狒狢狠狡狹狷倏猗猊猜猖猝猴猯猩猥猾獎獏默獗獪獨獰獸獵獻獺珈玳珎玻珀珥珮珞璢琅瑯琥珸琲琺瑕琿瑟瑙瑁瑜瑩瑰瑣瑪瑶瑾璋璞璧瓊瓏瓔珱���".split("");for(a=0;a!=t[224].length;++a)if(t[224][a].charCodeAt(0)!==65533){r[t[224][a]]=57344+a;e[57344+a]=t[224][a]}t[225]="����������������������������������������������������������������瓠瓣瓧瓩瓮瓲瓰瓱瓸瓷甄甃甅甌甎甍甕甓甞甦甬甼畄畍畊畉畛畆畚畩畤畧畫畭畸當疆疇畴疊疉疂疔疚疝疥疣痂疳痃疵疽疸疼疱痍痊痒痙痣痞痾痿�痼瘁痰痺痲痳瘋瘍瘉瘟瘧瘠瘡瘢瘤瘴瘰瘻癇癈癆癜癘癡癢癨癩癪癧癬癰癲癶癸發皀皃皈皋皎皖皓皙皚皰皴皸皹皺盂盍盖盒盞盡盥盧盪蘯盻眈眇眄眩眤眞眥眦眛眷眸睇睚睨睫睛睥睿睾睹瞎瞋瞑瞠瞞瞰瞶瞹瞿瞼瞽瞻矇矍矗矚矜矣矮矼砌砒礦砠礪硅碎硴碆硼碚碌碣碵碪碯磑磆磋磔碾碼磅磊磬���".split("");for(a=0;a!=t[225].length;++a)if(t[225][a].charCodeAt(0)!==65533){r[t[225][a]]=57600+a;e[57600+a]=t[225][a]}t[226]="����������������������������������������������������������������磧磚磽磴礇礒礑礙礬礫祀祠祗祟祚祕祓祺祿禊禝禧齋禪禮禳禹禺秉秕秧秬秡秣稈稍稘稙稠稟禀稱稻稾稷穃穗穉穡穢穩龝穰穹穽窈窗窕窘窖窩竈窰�窶竅竄窿邃竇竊竍竏竕竓站竚竝竡竢竦竭竰笂笏笊笆笳笘笙笞笵笨笶筐筺笄筍笋筌筅筵筥筴筧筰筱筬筮箝箘箟箍箜箚箋箒箏筝箙篋篁篌篏箴篆篝篩簑簔篦篥籠簀簇簓篳篷簗簍篶簣簧簪簟簷簫簽籌籃籔籏籀籐籘籟籤籖籥籬籵粃粐粤粭粢粫粡粨粳粲粱粮粹粽糀糅糂糘糒糜糢鬻糯糲糴糶糺紆���".split("");for(a=0;a!=t[226].length;++a)if(t[226][a].charCodeAt(0)!==65533){r[t[226][a]]=57856+a;e[57856+a]=t[226][a]}t[227]="����������������������������������������������������������������紂紜紕紊絅絋紮紲紿紵絆絳絖絎絲絨絮絏絣經綉絛綏絽綛綺綮綣綵緇綽綫總綢綯緜綸綟綰緘緝緤緞緻緲緡縅縊縣縡縒縱縟縉縋縢繆繦縻縵縹繃縷�縲縺繧繝繖繞繙繚繹繪繩繼繻纃緕繽辮繿纈纉續纒纐纓纔纖纎纛纜缸缺罅罌罍罎罐网罕罔罘罟罠罨罩罧罸羂羆羃羈羇羌羔羞羝羚羣羯羲羹羮羶羸譱翅翆翊翕翔翡翦翩翳翹飜耆耄耋耒耘耙耜耡耨耿耻聊聆聒聘聚聟聢聨聳聲聰聶聹聽聿肄肆肅肛肓肚肭冐肬胛胥胙胝胄胚胖脉胯胱脛脩脣脯腋���".split("");for(a=0;a!=t[227].length;++a)if(t[227][a].charCodeAt(0)!==65533){r[t[227][a]]=58112+a;e[58112+a]=t[227][a]}t[228]="����������������������������������������������������������������隋腆脾腓腑胼腱腮腥腦腴膃膈膊膀膂膠膕膤膣腟膓膩膰膵膾膸膽臀臂膺臉臍臑臙臘臈臚臟臠臧臺臻臾舁舂舅與舊舍舐舖舩舫舸舳艀艙艘艝艚艟艤�艢艨艪艫舮艱艷艸艾芍芒芫芟芻芬苡苣苟苒苴苳苺莓范苻苹苞茆苜茉苙茵茴茖茲茱荀茹荐荅茯茫茗茘莅莚莪莟莢莖茣莎莇莊荼莵荳荵莠莉莨菴萓菫菎菽萃菘萋菁菷萇菠菲萍萢萠莽萸蔆菻葭萪萼蕚蒄葷葫蒭葮蒂葩葆萬葯葹萵蓊葢蒹蒿蒟蓙蓍蒻蓚蓐蓁蓆蓖蒡蔡蓿蓴蔗蔘蔬蔟蔕蔔蓼蕀蕣蕘蕈���".split("");for(a=0;a!=t[228].length;++a)if(t[228][a].charCodeAt(0)!==65533){r[t[228][a]]=58368+a;e[58368+a]=t[228][a]}t[229]="����������������������������������������������������������������蕁蘂蕋蕕薀薤薈薑薊薨蕭薔薛藪薇薜蕷蕾薐藉薺藏薹藐藕藝藥藜藹蘊蘓蘋藾藺蘆蘢蘚蘰蘿虍乕虔號虧虱蚓蚣蚩蚪蚋蚌蚶蚯蛄蛆蚰蛉蠣蚫蛔蛞蛩蛬�蛟蛛蛯蜒蜆蜈蜀蜃蛻蜑蜉蜍蛹蜊蜴蜿蜷蜻蜥蜩蜚蝠蝟蝸蝌蝎蝴蝗蝨蝮蝙蝓蝣蝪蠅螢螟螂螯蟋螽蟀蟐雖螫蟄螳蟇蟆螻蟯蟲蟠蠏蠍蟾蟶蟷蠎蟒蠑蠖蠕蠢蠡蠱蠶蠹蠧蠻衄衂衒衙衞衢衫袁衾袞衵衽袵衲袂袗袒袮袙袢袍袤袰袿袱裃裄裔裘裙裝裹褂裼裴裨裲褄褌褊褓襃褞褥褪褫襁襄褻褶褸襌褝襠襞���".split("");for(a=0;a!=t[229].length;++a)if(t[229][a].charCodeAt(0)!==65533){r[t[229][a]]=58624+a;e[58624+a]=t[229][a]}t[230]="����������������������������������������������������������������襦襤襭襪襯襴襷襾覃覈覊覓覘覡覩覦覬覯覲覺覽覿觀觚觜觝觧觴觸訃訖訐訌訛訝訥訶詁詛詒詆詈詼詭詬詢誅誂誄誨誡誑誥誦誚誣諄諍諂諚諫諳諧�諤諱謔諠諢諷諞諛謌謇謚諡謖謐謗謠謳鞫謦謫謾謨譁譌譏譎證譖譛譚譫譟譬譯譴譽讀讌讎讒讓讖讙讚谺豁谿豈豌豎豐豕豢豬豸豺貂貉貅貊貍貎貔豼貘戝貭貪貽貲貳貮貶賈賁賤賣賚賽賺賻贄贅贊贇贏贍贐齎贓賍贔贖赧赭赱赳趁趙跂趾趺跏跚跖跌跛跋跪跫跟跣跼踈踉跿踝踞踐踟蹂踵踰踴蹊���".split("");for(a=0;a!=t[230].length;++a)if(t[230][a].charCodeAt(0)!==65533){r[t[230][a]]=58880+a;e[58880+a]=t[230][a]}t[231]="����������������������������������������������������������������蹇蹉蹌蹐蹈蹙蹤蹠踪蹣蹕蹶蹲蹼躁躇躅躄躋躊躓躑躔躙躪躡躬躰軆躱躾軅軈軋軛軣軼軻軫軾輊輅輕輒輙輓輜輟輛輌輦輳輻輹轅轂輾轌轉轆轎轗轜�轢轣轤辜辟辣辭辯辷迚迥迢迪迯邇迴逅迹迺逑逕逡逍逞逖逋逧逶逵逹迸遏遐遑遒逎遉逾遖遘遞遨遯遶隨遲邂遽邁邀邊邉邏邨邯邱邵郢郤扈郛鄂鄒鄙鄲鄰酊酖酘酣酥酩酳酲醋醉醂醢醫醯醪醵醴醺釀釁釉釋釐釖釟釡釛釼釵釶鈞釿鈔鈬鈕鈑鉞鉗鉅鉉鉤鉈銕鈿鉋鉐銜銖銓銛鉚鋏銹銷鋩錏鋺鍄錮���".split("");for(a=0;a!=t[231].length;++a)if(t[231][a].charCodeAt(0)!==65533){r[t[231][a]]=59136+a;e[59136+a]=t[231][a]}t[232]="����������������������������������������������������������������錙錢錚錣錺錵錻鍜鍠鍼鍮鍖鎰鎬鎭鎔鎹鏖鏗鏨鏥鏘鏃鏝鏐鏈鏤鐚鐔鐓鐃鐇鐐鐶鐫鐵鐡鐺鑁鑒鑄鑛鑠鑢鑞鑪鈩鑰鑵鑷鑽鑚鑼鑾钁鑿閂閇閊閔閖閘閙�閠閨閧閭閼閻閹閾闊濶闃闍闌闕闔闖關闡闥闢阡阨阮阯陂陌陏陋陷陜陞陝陟陦陲陬隍隘隕隗險隧隱隲隰隴隶隸隹雎雋雉雍襍雜霍雕雹霄霆霈霓霎霑霏霖霙霤霪霰霹霽霾靄靆靈靂靉靜靠靤靦靨勒靫靱靹鞅靼鞁靺鞆鞋鞏鞐鞜鞨鞦鞣鞳鞴韃韆韈韋韜韭齏韲竟韶韵頏頌頸頤頡頷頽顆顏顋顫顯顰���".split("");for(a=0;a!=t[232].length;++a)if(t[232][a].charCodeAt(0)!==65533){r[t[232][a]]=59392+a;e[59392+a]=t[232][a]}t[233]="����������������������������������������������������������������顱顴顳颪颯颱颶飄飃飆飩飫餃餉餒餔餘餡餝餞餤餠餬餮餽餾饂饉饅饐饋饑饒饌饕馗馘馥馭馮馼駟駛駝駘駑駭駮駱駲駻駸騁騏騅駢騙騫騷驅驂驀驃�騾驕驍驛驗驟驢驥驤驩驫驪骭骰骼髀髏髑髓體髞髟髢髣髦髯髫髮髴髱髷髻鬆鬘鬚鬟鬢鬣鬥鬧鬨鬩鬪鬮鬯鬲魄魃魏魍魎魑魘魴鮓鮃鮑鮖鮗鮟鮠鮨鮴鯀鯊鮹鯆鯏鯑鯒鯣鯢鯤鯔鯡鰺鯲鯱鯰鰕鰔鰉鰓鰌鰆鰈鰒鰊鰄鰮鰛鰥鰤鰡鰰鱇鰲鱆鰾鱚鱠鱧鱶鱸鳧鳬鳰鴉鴈鳫鴃鴆鴪鴦鶯鴣鴟鵄鴕鴒鵁鴿鴾鵆鵈���".split("");for(a=0;a!=t[233].length;++a)if(t[233][a].charCodeAt(0)!==65533){r[t[233][a]]=59648+a;e[59648+a]=t[233][a]}t[234]="����������������������������������������������������������������鵝鵞鵤鵑鵐鵙鵲鶉鶇鶫鵯鵺鶚鶤鶩鶲鷄鷁鶻鶸鶺鷆鷏鷂鷙鷓鷸鷦鷭鷯鷽鸚鸛鸞鹵鹹鹽麁麈麋麌麒麕麑麝麥麩麸麪麭靡黌黎黏黐黔黜點黝黠黥黨黯�黴黶黷黹黻黼黽鼇鼈皷鼕鼡鼬鼾齊齒齔齣齟齠齡齦齧齬齪齷齲齶龕龜龠堯槇遙瑤凜熙�������������������������������������������������������������������������������������������".split("");for(a=0;a!=t[234].length;++a)if(t[234][a].charCodeAt(0)!==65533){r[t[234][a]]=59904+a;e[59904+a]=t[234][a]}t[237]="����������������������������������������������������������������纊褜鍈銈蓜俉炻昱棈鋹曻彅丨仡仼伀伃伹佖侒侊侚侔俍偀倢俿倞偆偰偂傔僴僘兊兤冝冾凬刕劜劦勀勛匀匇匤卲厓厲叝﨎咜咊咩哿喆坙坥垬埈埇﨏�塚增墲夋奓奛奝奣妤妺孖寀甯寘寬尞岦岺峵崧嵓﨑嵂嵭嶸嶹巐弡弴彧德忞恝悅悊惞惕愠惲愑愷愰憘戓抦揵摠撝擎敎昀昕昻昉昮昞昤晥晗晙晴晳暙暠暲暿曺朎朗杦枻桒柀栁桄棏﨓楨﨔榘槢樰橫橆橳橾櫢櫤毖氿汜沆汯泚洄涇浯涖涬淏淸淲淼渹湜渧渼溿澈澵濵瀅瀇瀨炅炫焏焄煜煆煇凞燁燾犱���".split("");for(a=0;a!=t[237].length;++a)if(t[237][a].charCodeAt(0)!==65533){r[t[237][a]]=60672+a;e[60672+a]=t[237][a]}t[238]="����������������������������������������������������������������犾猤猪獷玽珉珖珣珒琇珵琦琪琩琮瑢璉璟甁畯皂皜皞皛皦益睆劯砡硎硤硺礰礼神祥禔福禛竑竧靖竫箞精絈絜綷綠緖繒罇羡羽茁荢荿菇菶葈蒴蕓蕙�蕫﨟薰蘒﨡蠇裵訒訷詹誧誾諟諸諶譓譿賰賴贒赶﨣軏﨤逸遧郞都鄕鄧釚釗釞釭釮釤釥鈆鈐鈊鈺鉀鈼鉎鉙鉑鈹鉧銧鉷鉸鋧鋗鋙鋐﨧鋕鋠鋓錥錡鋻﨨錞鋿錝錂鍰鍗鎤鏆鏞鏸鐱鑅鑈閒隆﨩隝隯霳霻靃靍靏靑靕顗顥飯飼餧館馞驎髙髜魵魲鮏鮱鮻鰀鵰鵫鶴鸙黑��ⅰⅱⅲⅳⅴⅵⅶⅷⅸⅹ￢￤＇＂���".split("");for(a=0;a!=t[238].length;++a)if(t[238][a].charCodeAt(0)!==65533){r[t[238][a]]=60928+a;e[60928+a]=t[238][a]}t[250]="����������������������������������������������������������������ⅰⅱⅲⅳⅴⅵⅶⅷⅸⅹⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ￢￤＇＂㈱№℡∵纊褜鍈銈蓜俉炻昱棈鋹曻彅丨仡仼伀伃伹佖侒侊侚侔俍偀倢俿倞偆偰偂傔僴僘兊�兤冝冾凬刕劜劦勀勛匀匇匤卲厓厲叝﨎咜咊咩哿喆坙坥垬埈埇﨏塚增墲夋奓奛奝奣妤妺孖寀甯寘寬尞岦岺峵崧嵓﨑嵂嵭嶸嶹巐弡弴彧德忞恝悅悊惞惕愠惲愑愷愰憘戓抦揵摠撝擎敎昀昕昻昉昮昞昤晥晗晙晴晳暙暠暲暿曺朎朗杦枻桒柀栁桄棏﨓楨﨔榘槢樰橫橆橳橾櫢櫤毖氿汜沆汯泚洄涇浯���".split("");for(a=0;a!=t[250].length;++a)if(t[250][a].charCodeAt(0)!==65533){r[t[250][a]]=64e3+a;e[64e3+a]=t[250][a]}t[251]="����������������������������������������������������������������涖涬淏淸淲淼渹湜渧渼溿澈澵濵瀅瀇瀨炅炫焏焄煜煆煇凞燁燾犱犾猤猪獷玽珉珖珣珒琇珵琦琪琩琮瑢璉璟甁畯皂皜皞皛皦益睆劯砡硎硤硺礰礼神�祥禔福禛竑竧靖竫箞精絈絜綷綠緖繒罇羡羽茁荢荿菇菶葈蒴蕓蕙蕫﨟薰蘒﨡蠇裵訒訷詹誧誾諟諸諶譓譿賰賴贒赶﨣軏﨤逸遧郞都鄕鄧釚釗釞釭釮釤釥鈆鈐鈊鈺鉀鈼鉎鉙鉑鈹鉧銧鉷鉸鋧鋗鋙鋐﨧鋕鋠鋓錥錡鋻﨨錞鋿錝錂鍰鍗鎤鏆鏞鏸鐱鑅鑈閒隆﨩隝隯霳霻靃靍靏靑靕顗顥飯飼餧館馞驎髙���".split("");for(a=0;a!=t[251].length;++a)if(t[251][a].charCodeAt(0)!==65533){r[t[251][a]]=64256+a;e[64256+a]=t[251][a]}t[252]="����������������������������������������������������������������髜魵魲鮏鮱鮻鰀鵰鵫鶴鸙黑������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������".split("");for(a=0;a!=t[252].length;++a)if(t[252][a].charCodeAt(0)!==65533){r[t[252][a]]=64512+a;e[64512+a]=t[252][a]}return{enc:r,dec:e}}();cptable[936]=function(){var e=[],r={},t=[],a;t[0]="\0\b\t\n\x0B\f\r !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~€�������������������������������������������������������������������������������������������������������������������������������".split("");for(a=0;a!=t[0].length;++a)if(t[0][a].charCodeAt(0)!==65533){r[t[0][a]]=0+a;e[0+a]=t[0][a]}t[129]="����������������������������������������������������������������丂丄丅丆丏丒丗丟丠両丣並丩丮丯丱丳丵丷丼乀乁乂乄乆乊乑乕乗乚乛乢乣乤乥乧乨乪乫乬乭乮乯乲乴乵乶乷乸乹乺乻乼乽乿亀亁亂亃亄亅亇亊�亐亖亗亙亜亝亞亣亪亯亰亱亴亶亷亸亹亼亽亾仈仌仏仐仒仚仛仜仠仢仦仧仩仭仮仯仱仴仸仹仺仼仾伀伂伃伄伅伆伇伈伋伌伒伓伔伕伖伜伝伡伣伨伩伬伭伮伱伳伵伷伹伻伾伿佀佁佂佄佅佇佈佉佊佋佌佒佔佖佡佢佦佨佪佫佭佮佱佲併佷佸佹佺佽侀侁侂侅來侇侊侌侎侐侒侓侕侖侘侙侚侜侞侟価侢�".split("");for(a=0;a!=t[129].length;++a)if(t[129][a].charCodeAt(0)!==65533){r[t[129][a]]=33024+a;e[33024+a]=t[129][a]}t[130]="����������������������������������������������������������������侤侫侭侰侱侲侳侴侶侷侸侹侺侻侼侽侾俀俁係俆俇俈俉俋俌俍俒俓俔俕俖俙俛俠俢俤俥俧俫俬俰俲俴俵俶俷俹俻俼俽俿倀倁倂倃倄倅倆倇倈倉倊�個倎倐們倓倕倖倗倛倝倞倠倢倣値倧倫倯倰倱倲倳倴倵倶倷倸倹倻倽倿偀偁偂偄偅偆偉偊偋偍偐偑偒偓偔偖偗偘偙偛偝偞偟偠偡偢偣偤偦偧偨偩偪偫偭偮偯偰偱偲偳側偵偸偹偺偼偽傁傂傃傄傆傇傉傊傋傌傎傏傐傑傒傓傔傕傖傗傘備傚傛傜傝傞傟傠傡傢傤傦傪傫傭傮傯傰傱傳傴債傶傷傸傹傼�".split("");for(a=0;a!=t[130].length;++a)if(t[130][a].charCodeAt(0)!==65533){r[t[130][a]]=33280+a;e[33280+a]=t[130][a]}t[131]="����������������������������������������������������������������傽傾傿僀僁僂僃僄僅僆僇僈僉僊僋僌働僎僐僑僒僓僔僕僗僘僙僛僜僝僞僟僠僡僢僣僤僥僨僩僪僫僯僰僱僲僴僶僷僸價僺僼僽僾僿儀儁儂儃億儅儈�儉儊儌儍儎儏儐儑儓儔儕儖儗儘儙儚儛儜儝儞償儠儢儣儤儥儦儧儨儩優儫儬儭儮儯儰儱儲儳儴儵儶儷儸儹儺儻儼儽儾兂兇兊兌兎兏児兒兓兗兘兙兛兝兞兟兠兡兣兤兦內兩兪兯兲兺兾兿冃冄円冇冊冋冎冏冐冑冓冔冘冚冝冞冟冡冣冦冧冨冩冪冭冮冴冸冹冺冾冿凁凂凃凅凈凊凍凎凐凒凓凔凕凖凗�".split("");for(a=0;a!=t[131].length;++a)if(t[131][a].charCodeAt(0)!==65533){r[t[131][a]]=33536+a;e[33536+a]=t[131][a]}t[132]="����������������������������������������������������������������凘凙凚凜凞凟凢凣凥処凧凨凩凪凬凮凱凲凴凷凾刄刅刉刋刌刏刐刓刔刕刜刞刟刡刢刣別刦刧刪刬刯刱刲刴刵刼刾剄剅剆則剈剉剋剎剏剒剓剕剗剘�剙剚剛剝剟剠剢剣剤剦剨剫剬剭剮剰剱剳剴創剶剷剸剹剺剻剼剾劀劃劄劅劆劇劉劊劋劌劍劎劏劑劒劔劕劖劗劘劙劚劜劤劥劦劧劮劯劰労劵劶劷劸効劺劻劼劽勀勁勂勄勅勆勈勊勌勍勎勏勑勓勔動勗務勚勛勜勝勞勠勡勢勣勥勦勧勨勩勪勫勬勭勮勯勱勲勳勴勵勶勷勸勻勼勽匁匂匃匄匇匉匊匋匌匎�".split("");for(a=0;a!=t[132].length;++a)if(t[132][a].charCodeAt(0)!==65533){r[t[132][a]]=33792+a;e[33792+a]=t[132][a]}t[133]="����������������������������������������������������������������匑匒匓匔匘匛匜匞匟匢匤匥匧匨匩匫匬匭匯匰匱匲匳匴匵匶匷匸匼匽區卂卄卆卋卌卍卐協単卙卛卝卥卨卪卬卭卲卶卹卻卼卽卾厀厁厃厇厈厊厎厏�厐厑厒厓厔厖厗厙厛厜厞厠厡厤厧厪厫厬厭厯厰厱厲厳厴厵厷厸厹厺厼厽厾叀參叄叅叆叇収叏叐叒叓叕叚叜叝叞叡叢叧叴叺叾叿吀吂吅吇吋吔吘吙吚吜吢吤吥吪吰吳吶吷吺吽吿呁呂呄呅呇呉呌呍呎呏呑呚呝呞呟呠呡呣呥呧呩呪呫呬呭呮呯呰呴呹呺呾呿咁咃咅咇咈咉咊咍咑咓咗咘咜咞咟咠咡�".split("");for(a=0;a!=t[133].length;++a)if(t[133][a].charCodeAt(0)!==65533){r[t[133][a]]=34048+a;e[34048+a]=t[133][a]}t[134]="����������������������������������������������������������������咢咥咮咰咲咵咶咷咹咺咼咾哃哅哊哋哖哘哛哠員哢哣哤哫哬哯哰哱哴哵哶哷哸哹哻哾唀唂唃唄唅唈唊唋唌唍唎唒唓唕唖唗唘唙唚唜唝唞唟唡唥唦�唨唩唫唭唲唴唵唶唸唹唺唻唽啀啂啅啇啈啋啌啍啎問啑啒啓啔啗啘啙啚啛啝啞啟啠啢啣啨啩啫啯啰啱啲啳啴啹啺啽啿喅喆喌喍喎喐喒喓喕喖喗喚喛喞喠喡喢喣喤喥喦喨喩喪喫喬喭單喯喰喲喴営喸喺喼喿嗀嗁嗂嗃嗆嗇嗈嗊嗋嗎嗏嗐嗕嗗嗘嗙嗚嗛嗞嗠嗢嗧嗩嗭嗮嗰嗱嗴嗶嗸嗹嗺嗻嗼嗿嘂嘃嘄嘅�".split("");for(a=0;a!=t[134].length;++a)if(t[134][a].charCodeAt(0)!==65533){r[t[134][a]]=34304+a;e[34304+a]=t[134][a]}t[135]="����������������������������������������������������������������嘆嘇嘊嘋嘍嘐嘑嘒嘓嘔嘕嘖嘗嘙嘚嘜嘝嘠嘡嘢嘥嘦嘨嘩嘪嘫嘮嘯嘰嘳嘵嘷嘸嘺嘼嘽嘾噀噁噂噃噄噅噆噇噈噉噊噋噏噐噑噒噓噕噖噚噛噝噞噟噠噡�噣噥噦噧噭噮噯噰噲噳噴噵噷噸噹噺噽噾噿嚀嚁嚂嚃嚄嚇嚈嚉嚊嚋嚌嚍嚐嚑嚒嚔嚕嚖嚗嚘嚙嚚嚛嚜嚝嚞嚟嚠嚡嚢嚤嚥嚦嚧嚨嚩嚪嚫嚬嚭嚮嚰嚱嚲嚳嚴嚵嚶嚸嚹嚺嚻嚽嚾嚿囀囁囂囃囄囅囆囇囈囉囋囌囍囎囏囐囑囒囓囕囖囘囙囜団囥囦囧囨囩囪囬囮囯囲図囶囷囸囻囼圀圁圂圅圇國圌圍圎圏圐圑�".split("");for(a=0;a!=t[135].length;++a)if(t[135][a].charCodeAt(0)!==65533){r[t[135][a]]=34560+a;e[34560+a]=t[135][a]}t[136]="����������������������������������������������������������������園圓圔圕圖圗團圙圚圛圝圞圠圡圢圤圥圦圧圫圱圲圴圵圶圷圸圼圽圿坁坃坄坅坆坈坉坋坒坓坔坕坖坘坙坢坣坥坧坬坮坰坱坲坴坵坸坹坺坽坾坿垀�垁垇垈垉垊垍垎垏垐垑垔垕垖垗垘垙垚垜垝垞垟垥垨垪垬垯垰垱垳垵垶垷垹垺垻垼垽垾垿埀埁埄埅埆埇埈埉埊埌埍埐埑埓埖埗埛埜埞埡埢埣埥埦埧埨埩埪埫埬埮埰埱埲埳埵埶執埻埼埾埿堁堃堄堅堈堉堊堌堎堏堐堒堓堔堖堗堘堚堛堜堝堟堢堣堥堦堧堨堩堫堬堭堮堯報堲堳場堶堷堸堹堺堻堼堽�".split("");for(a=0;a!=t[136].length;++a)if(t[136][a].charCodeAt(0)!==65533){r[t[136][a]]=34816+a;e[34816+a]=t[136][a]}t[137]="����������������������������������������������������������������堾堿塀塁塂塃塅塆塇塈塉塊塋塎塏塐塒塓塕塖塗塙塚塛塜塝塟塠塡塢塣塤塦塧塨塩塪塭塮塯塰塱塲塳塴塵塶塷塸塹塺塻塼塽塿墂墄墆墇墈墊墋墌�墍墎墏墐墑墔墕墖増墘墛墜墝墠墡墢墣墤墥墦墧墪墫墬墭墮墯墰墱墲墳墴墵墶墷墸墹墺墻墽墾墿壀壂壃壄壆壇壈壉壊壋壌壍壎壏壐壒壓壔壖壗壘壙壚壛壜壝壞壟壠壡壢壣壥壦壧壨壩壪壭壯壱売壴壵壷壸壺壻壼壽壾壿夀夁夃夅夆夈変夊夋夌夎夐夑夒夓夗夘夛夝夞夠夡夢夣夦夨夬夰夲夳夵夶夻�".split("");for(a=0;a!=t[137].length;++a)if(t[137][a].charCodeAt(0)!==65533){r[t[137][a]]=35072+a;e[35072+a]=t[137][a]}t[138]="����������������������������������������������������������������夽夾夿奀奃奅奆奊奌奍奐奒奓奙奛奜奝奞奟奡奣奤奦奧奨奩奪奫奬奭奮奯奰奱奲奵奷奺奻奼奾奿妀妅妉妋妌妎妏妐妑妔妕妘妚妛妜妝妟妠妡妢妦�妧妬妭妰妱妳妴妵妶妷妸妺妼妽妿姀姁姂姃姄姅姇姈姉姌姍姎姏姕姖姙姛姞姟姠姡姢姤姦姧姩姪姫姭姮姯姰姱姲姳姴姵姶姷姸姺姼姽姾娀娂娊娋娍娎娏娐娒娔娕娖娗娙娚娛娝娞娡娢娤娦娧娨娪娫娬娭娮娯娰娳娵娷娸娹娺娻娽娾娿婁婂婃婄婅婇婈婋婌婍婎婏婐婑婒婓婔婖婗婘婙婛婜婝婞婟婠�".split("");for(a=0;a!=t[138].length;++a)if(t[138][a].charCodeAt(0)!==65533){r[t[138][a]]=35328+a;e[35328+a]=t[138][a]}t[139]="����������������������������������������������������������������婡婣婤婥婦婨婩婫婬婭婮婯婰婱婲婳婸婹婻婼婽婾媀媁媂媃媄媅媆媇媈媉媊媋媌媍媎媏媐媑媓媔媕媖媗媘媙媜媝媞媟媠媡媢媣媤媥媦媧媨媩媫媬�媭媮媯媰媱媴媶媷媹媺媻媼媽媿嫀嫃嫄嫅嫆嫇嫈嫊嫋嫍嫎嫏嫐嫑嫓嫕嫗嫙嫚嫛嫝嫞嫟嫢嫤嫥嫧嫨嫪嫬嫭嫮嫯嫰嫲嫳嫴嫵嫶嫷嫸嫹嫺嫻嫼嫽嫾嫿嬀嬁嬂嬃嬄嬅嬆嬇嬈嬊嬋嬌嬍嬎嬏嬐嬑嬒嬓嬔嬕嬘嬙嬚嬛嬜嬝嬞嬟嬠嬡嬢嬣嬤嬥嬦嬧嬨嬩嬪嬫嬬嬭嬮嬯嬰嬱嬳嬵嬶嬸嬹嬺嬻嬼嬽嬾嬿孁孂孃孄孅孆孇�".split("");for(a=0;a!=t[139].length;++a)if(t[139][a].charCodeAt(0)!==65533){r[t[139][a]]=35584+a;e[35584+a]=t[139][a]}t[140]="����������������������������������������������������������������孈孉孊孋孌孍孎孏孒孖孞孠孡孧孨孫孭孮孯孲孴孶孷學孹孻孼孾孿宂宆宊宍宎宐宑宒宔宖実宧宨宩宬宭宮宯宱宲宷宺宻宼寀寁寃寈寉寊寋寍寎寏�寑寔寕寖寗寘寙寚寛寜寠寢寣實寧審寪寫寬寭寯寱寲寳寴寵寶寷寽対尀専尃尅將專尋尌對導尐尒尓尗尙尛尞尟尠尡尣尦尨尩尪尫尭尮尯尰尲尳尵尶尷屃屄屆屇屌屍屒屓屔屖屗屘屚屛屜屝屟屢層屧屨屩屪屫屬屭屰屲屳屴屵屶屷屸屻屼屽屾岀岃岄岅岆岇岉岊岋岎岏岒岓岕岝岞岟岠岡岤岥岦岧岨�".split("");for(a=0;a!=t[140].length;++a)if(t[140][a].charCodeAt(0)!==65533){r[t[140][a]]=35840+a;e[35840+a]=t[140][a]}t[141]="����������������������������������������������������������������岪岮岯岰岲岴岶岹岺岻岼岾峀峂峃峅峆峇峈峉峊峌峍峎峏峐峑峓峔峕峖峗峘峚峛峜峝峞峟峠峢峣峧峩峫峬峮峯峱峲峳峴峵島峷峸峹峺峼峽峾峿崀�崁崄崅崈崉崊崋崌崍崏崐崑崒崓崕崗崘崙崚崜崝崟崠崡崢崣崥崨崪崫崬崯崰崱崲崳崵崶崷崸崹崺崻崼崿嵀嵁嵂嵃嵄嵅嵆嵈嵉嵍嵎嵏嵐嵑嵒嵓嵔嵕嵖嵗嵙嵚嵜嵞嵟嵠嵡嵢嵣嵤嵥嵦嵧嵨嵪嵭嵮嵰嵱嵲嵳嵵嵶嵷嵸嵹嵺嵻嵼嵽嵾嵿嶀嶁嶃嶄嶅嶆嶇嶈嶉嶊嶋嶌嶍嶎嶏嶐嶑嶒嶓嶔嶕嶖嶗嶘嶚嶛嶜嶞嶟嶠�".split("");for(a=0;a!=t[141].length;++a)if(t[141][a].charCodeAt(0)!==65533){r[t[141][a]]=36096+a;e[36096+a]=t[141][a]}t[142]="����������������������������������������������������������������嶡嶢嶣嶤嶥嶦嶧嶨嶩嶪嶫嶬嶭嶮嶯嶰嶱嶲嶳嶴嶵嶶嶸嶹嶺嶻嶼嶽嶾嶿巀巁巂巃巄巆巇巈巉巊巋巌巎巏巐巑巒巓巔巕巖巗巘巙巚巜巟巠巣巤巪巬巭�巰巵巶巸巹巺巻巼巿帀帄帇帉帊帋帍帎帒帓帗帞帟帠帡帢帣帤帥帨帩帪師帬帯帰帲帳帴帵帶帹帺帾帿幀幁幃幆幇幈幉幊幋幍幎幏幐幑幒幓幖幗幘幙幚幜幝幟幠幣幤幥幦幧幨幩幪幫幬幭幮幯幰幱幵幷幹幾庁庂広庅庈庉庌庍庎庒庘庛庝庡庢庣庤庨庩庪庫庬庮庯庰庱庲庴庺庻庼庽庿廀廁廂廃廄廅�".split("");for(a=0;a!=t[142].length;++a)if(t[142][a].charCodeAt(0)!==65533){r[t[142][a]]=36352+a;e[36352+a]=t[142][a]}t[143]="����������������������������������������������������������������廆廇廈廋廌廍廎廏廐廔廕廗廘廙廚廜廝廞廟廠廡廢廣廤廥廦廧廩廫廬廭廮廯廰廱廲廳廵廸廹廻廼廽弅弆弇弉弌弍弎弐弒弔弖弙弚弜弝弞弡弢弣弤�弨弫弬弮弰弲弳弴張弶強弸弻弽弾弿彁彂彃彄彅彆彇彈彉彊彋彌彍彎彏彑彔彙彚彛彜彞彟彠彣彥彧彨彫彮彯彲彴彵彶彸彺彽彾彿徃徆徍徎徏徑従徔徖徚徛徝從徟徠徢徣徤徥徦徧復徫徬徯徰徱徲徳徴徶徸徹徺徻徾徿忀忁忂忇忈忊忋忎忓忔忕忚忛応忞忟忢忣忥忦忨忩忬忯忰忲忳忴忶忷忹忺忼怇�".split("");for(a=0;a!=t[143].length;++a)if(t[143][a].charCodeAt(0)!==65533){r[t[143][a]]=36608+a;e[36608+a]=t[143][a]}t[144]="����������������������������������������������������������������怈怉怋怌怐怑怓怗怘怚怞怟怢怣怤怬怭怮怰怱怲怳怴怶怷怸怹怺怽怾恀恄恅恆恇恈恉恊恌恎恏恑恓恔恖恗恘恛恜恞恟恠恡恥恦恮恱恲恴恵恷恾悀�悁悂悅悆悇悈悊悋悎悏悐悑悓悕悗悘悙悜悞悡悢悤悥悧悩悪悮悰悳悵悶悷悹悺悽悾悿惀惁惂惃惄惇惈惉惌惍惎惏惐惒惓惔惖惗惙惛惞惡惢惣惤惥惪惱惲惵惷惸惻惼惽惾惿愂愃愄愅愇愊愋愌愐愑愒愓愔愖愗愘愙愛愜愝愞愡愢愥愨愩愪愬愭愮愯愰愱愲愳愴愵愶愷愸愹愺愻愼愽愾慀慁慂慃慄慅慆�".split("");for(a=0;a!=t[144].length;++a)if(t[144][a].charCodeAt(0)!==65533){r[t[144][a]]=36864+a;e[36864+a]=t[144][a]}t[145]="����������������������������������������������������������������慇慉態慍慏慐慒慓慔慖慗慘慙慚慛慜慞慟慠慡慣慤慥慦慩慪慫慬慭慮慯慱慲慳慴慶慸慹慺慻慼慽慾慿憀憁憂憃憄憅憆憇憈憉憊憌憍憏憐憑憒憓憕�憖憗憘憙憚憛憜憞憟憠憡憢憣憤憥憦憪憫憭憮憯憰憱憲憳憴憵憶憸憹憺憻憼憽憿懀懁懃懄懅懆懇應懌懍懎懏懐懓懕懖懗懘懙懚懛懜懝懞懟懠懡懢懣懤懥懧懨懩懪懫懬懭懮懯懰懱懲懳懴懶懷懸懹懺懻懼懽懾戀戁戂戃戄戅戇戉戓戔戙戜戝戞戠戣戦戧戨戩戫戭戯戰戱戲戵戶戸戹戺戻戼扂扄扅扆扊�".split("");for(a=0;a!=t[145].length;++a)if(t[145][a].charCodeAt(0)!==65533){r[t[145][a]]=37120+a;e[37120+a]=t[145][a]}t[146]="����������������������������������������������������������������扏扐払扖扗扙扚扜扝扞扟扠扡扢扤扥扨扱扲扴扵扷扸扺扻扽抁抂抃抅抆抇抈抋抌抍抎抏抐抔抙抜抝択抣抦抧抩抪抭抮抯抰抲抳抴抶抷抸抺抾拀拁�拃拋拏拑拕拝拞拠拡拤拪拫拰拲拵拸拹拺拻挀挃挄挅挆挊挋挌挍挏挐挒挓挔挕挗挘挙挜挦挧挩挬挭挮挰挱挳挴挵挶挷挸挻挼挾挿捀捁捄捇捈捊捑捒捓捔捖捗捘捙捚捛捜捝捠捤捥捦捨捪捫捬捯捰捲捳捴捵捸捹捼捽捾捿掁掃掄掅掆掋掍掑掓掔掕掗掙掚掛掜掝掞掟採掤掦掫掯掱掲掵掶掹掻掽掿揀�".split("");for(a=0;a!=t[146].length;++a)if(t[146][a].charCodeAt(0)!==65533){r[t[146][a]]=37376+a;e[37376+a]=t[146][a]}t[147]="����������������������������������������������������������������揁揂揃揅揇揈揊揋揌揑揓揔揕揗揘揙揚換揜揝揟揢揤揥揦揧揨揫揬揮揯揰揱揳揵揷揹揺揻揼揾搃搄搆搇搈搉搊損搎搑搒搕搖搗搘搙搚搝搟搢搣搤�搥搧搨搩搫搮搯搰搱搲搳搵搶搷搸搹搻搼搾摀摂摃摉摋摌摍摎摏摐摑摓摕摖摗摙摚摛摜摝摟摠摡摢摣摤摥摦摨摪摫摬摮摯摰摱摲摳摴摵摶摷摻摼摽摾摿撀撁撃撆撈撉撊撋撌撍撎撏撐撓撔撗撘撚撛撜撝撟撠撡撢撣撥撦撧撨撪撫撯撱撲撳撴撶撹撻撽撾撿擁擃擄擆擇擈擉擊擋擌擏擑擓擔擕擖擙據�".split("");for(a=0;a!=t[147].length;++a)if(t[147][a].charCodeAt(0)!==65533){r[t[147][a]]=37632+a;e[37632+a]=t[147][a]}t[148]="����������������������������������������������������������������擛擜擝擟擠擡擣擥擧擨擩擪擫擬擭擮擯擰擱擲擳擴擵擶擷擸擹擺擻擼擽擾擿攁攂攃攄攅攆攇攈攊攋攌攍攎攏攐攑攓攔攕攖攗攙攚攛攜攝攞攟攠攡�攢攣攤攦攧攨攩攪攬攭攰攱攲攳攷攺攼攽敀敁敂敃敄敆敇敊敋敍敎敐敒敓敔敗敘敚敜敟敠敡敤敥敧敨敩敪敭敮敯敱敳敵敶數敹敺敻敼敽敾敿斀斁斂斃斄斅斆斈斉斊斍斎斏斒斔斕斖斘斚斝斞斠斢斣斦斨斪斬斮斱斲斳斴斵斶斷斸斺斻斾斿旀旂旇旈旉旊旍旐旑旓旔旕旘旙旚旛旜旝旞旟旡旣旤旪旫�".split("");for(a=0;a!=t[148].length;++a)if(t[148][a].charCodeAt(0)!==65533){r[t[148][a]]=37888+a;e[37888+a]=t[148][a]}t[149]="����������������������������������������������������������������旲旳旴旵旸旹旻旼旽旾旿昁昄昅昇昈昉昋昍昐昑昒昖昗昘昚昛昜昞昡昢昣昤昦昩昪昫昬昮昰昲昳昷昸昹昺昻昽昿晀時晄晅晆晇晈晉晊晍晎晐晑晘�晙晛晜晝晞晠晢晣晥晧晩晪晫晬晭晱晲晳晵晸晹晻晼晽晿暀暁暃暅暆暈暉暊暋暍暎暏暐暒暓暔暕暘暙暚暛暜暞暟暠暡暢暣暤暥暦暩暪暫暬暭暯暰暱暲暳暵暶暷暸暺暻暼暽暿曀曁曂曃曄曅曆曇曈曉曊曋曌曍曎曏曐曑曒曓曔曕曖曗曘曚曞曟曠曡曢曣曤曥曧曨曪曫曬曭曮曯曱曵曶書曺曻曽朁朂會�".split("");for(a=0;a!=t[149].length;++a)if(t[149][a].charCodeAt(0)!==65533){r[t[149][a]]=38144+a;e[38144+a]=t[149][a]}t[150]="����������������������������������������������������������������朄朅朆朇朌朎朏朑朒朓朖朘朙朚朜朞朠朡朢朣朤朥朧朩朮朰朲朳朶朷朸朹朻朼朾朿杁杄杅杇杊杋杍杒杔杕杗杘杙杚杛杝杢杣杤杦杧杫杬杮東杴杶�杸杹杺杻杽枀枂枃枅枆枈枊枌枍枎枏枑枒枓枔枖枙枛枟枠枡枤枦枩枬枮枱枲枴枹枺枻枼枽枾枿柀柂柅柆柇柈柉柊柋柌柍柎柕柖柗柛柟柡柣柤柦柧柨柪柫柭柮柲柵柶柷柸柹柺査柼柾栁栂栃栄栆栍栐栒栔栕栘栙栚栛栜栞栟栠栢栣栤栥栦栧栨栫栬栭栮栯栰栱栴栵栶栺栻栿桇桋桍桏桒桖桗桘桙桚桛�".split("");for(a=0;a!=t[150].length;++a)if(t[150][a].charCodeAt(0)!==65533){r[t[150][a]]=38400+a;e[38400+a]=t[150][a]}t[151]="����������������������������������������������������������������桜桝桞桟桪桬桭桮桯桰桱桲桳桵桸桹桺桻桼桽桾桿梀梂梄梇梈梉梊梋梌梍梎梐梑梒梔梕梖梘梙梚梛梜條梞梟梠梡梣梤梥梩梪梫梬梮梱梲梴梶梷梸�梹梺梻梼梽梾梿棁棃棄棅棆棇棈棊棌棎棏棐棑棓棔棖棗棙棛棜棝棞棟棡棢棤棥棦棧棨棩棪棫棬棭棯棲棳棴棶棷棸棻棽棾棿椀椂椃椄椆椇椈椉椊椌椏椑椓椔椕椖椗椘椙椚椛検椝椞椡椢椣椥椦椧椨椩椪椫椬椮椯椱椲椳椵椶椷椸椺椻椼椾楀楁楃楄楅楆楇楈楉楊楋楌楍楎楏楐楑楒楓楕楖楘楙楛楜楟�".split("");for(a=0;a!=t[151].length;++a)if(t[151][a].charCodeAt(0)!==65533){r[t[151][a]]=38656+a;e[38656+a]=t[151][a]}t[152]="����������������������������������������������������������������楡楢楤楥楧楨楩楪楬業楯楰楲楳楴極楶楺楻楽楾楿榁榃榅榊榋榌榎榏榐榑榒榓榖榗榙榚榝榞榟榠榡榢榣榤榥榦榩榪榬榮榯榰榲榳榵榶榸榹榺榼榽�榾榿槀槂槃槄槅槆槇槈槉構槍槏槑槒槓槕槖槗様槙槚槜槝槞槡槢槣槤槥槦槧槨槩槪槫槬槮槯槰槱槳槴槵槶槷槸槹槺槻槼槾樀樁樂樃樄樅樆樇樈樉樋樌樍樎樏樐樑樒樓樔樕樖標樚樛樜樝樞樠樢樣樤樥樦樧権樫樬樭樮樰樲樳樴樶樷樸樹樺樻樼樿橀橁橂橃橅橆橈橉橊橋橌橍橎橏橑橒橓橔橕橖橗橚�".split("");for(a=0;a!=t[152].length;++a)if(t[152][a].charCodeAt(0)!==65533){r[t[152][a]]=38912+a;e[38912+a]=t[152][a];
@@ -745,6 +273,7 @@ a=bw(aw(t.messages[0].data)[1][0].data);n=Pw({deps:[1],location:r[a].location,ty
 t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="array";return R(a)}var n=0;if(t.sheet){if(typeof t.sheet=="number")n=t.sheet;else n=e.SheetNames.indexOf(t.sheet);if(!e.SheetNames[n])throw new Error("Sheet not found: "+t.sheet+" : "+typeof t.sheet)}switch(t.bookType||"xlsb"){case"xml":;case"xlml":return Ek(Ug(e,t),t);case"slk":;case"sylk":return Ek(Ql.from_sheet(e.Sheets[e.SheetNames[n]],t,e),t);case"htm":;case"html":return Ek(Sb(e.Sheets[e.SheetNames[n]],t),t);case"txt":return Ck(Uk(e.Sheets[e.SheetNames[n]],t),t);case"csv":return Ek(Mk(e.Sheets[e.SheetNames[n]],t),t,"\ufeff");case"dif":return Ek(eo.from_sheet(e.Sheets[e.SheetNames[n]],t),t);case"dbf":return _k(ql.from_sheet(e.Sheets[e.SheetNames[n]],t),t);case"prn":return Ek(to.from_sheet(e.Sheets[e.SheetNames[n]],t),t);case"rtf":return Ek(Ko(e.Sheets[e.SheetNames[n]],t),t);case"eth":return Ek(ro.from_sheet(e.Sheets[e.SheetNames[n]],t),t);case"fods":return Ek(Hb(e,t),t);case"wk1":return _k(no.sheet_to_wk1(e.Sheets[e.SheetNames[n]],t),t);case"wk3":return _k(no.book_to_wk3(e,t),t);case"biff2":if(!t.biff)t.biff=2;case"biff3":if(!t.biff)t.biff=3;case"biff4":if(!t.biff)t.biff=4;return _k(kb(e,t),t);case"biff5":if(!t.biff)t.biff=5;case"biff8":;case"xla":;case"xls":if(!t.biff)t.biff=8;return yk(e,t);case"xlsx":;case"xlsm":;case"xlam":;case"xlsb":;case"numbers":;case"ods":return kk(e,t);default:throw new Error("Unrecognized bookType |"+t.bookType+"|");}}function Ok(e){if(e.bookType)return;var r={xls:"biff8",htm:"html",slk:"sylk",socialcalc:"eth",Sh33tJS:"WTF"};var t=e.file.slice(e.file.lastIndexOf(".")).toLowerCase();if(t.match(/^\.[a-z]+$/))e.bookType=t.slice(1);e.bookType=r[e.bookType]||e.bookType}function Ik(e,r,t){var a=t||{};a.type="file";a.file=r;Ok(a);return xk(e,a)}function Rk(e,r,t){var a=t||{};a.type="file";a.file=r;Ok(a);return Sk(e,a)}function Nk(e,r,t,a){var n=t||{};n.type="file";n.file=e;Ok(n);n.type="buffer";var i=a;if(!(i instanceof Function))i=t;return er.writeFile(e,xk(r,n),i)}function Fk(e,r,t,a,n,i,s){var f=Wa(t);var l=s.defval,o=s.raw||!Object.prototype.hasOwnProperty.call(s,"raw");var c=true,h=e["!data"]!=null;var u=n===1?[]:{};if(n!==1){if(Object.defineProperty)try{Object.defineProperty(u,"__rowNum__",{value:t,enumerable:false})}catch(d){u.__rowNum__=t}else u.__rowNum__=t}if(!h||e["!data"][t])for(var v=r.s.c;v<=r.e.c;++v){var p=h?(e["!data"][t]||[])[v]:e[a[v]+f];if(p==null||p.t===undefined){if(l===undefined)continue;if(i[v]!=null){u[i[v]]=l}continue}var m=p.v;switch(p.t){case"z":if(m==null)break;continue;case"e":m=m==0?null:void 0;break;case"s":;case"b":;case"n":if(!p.z||!Le(p.z))break;m=vr(m);if(typeof m=="number")break;case"d":if(!(s&&(s.UTC||s.raw===false)))m=Fr(new Date(m));break;default:throw new Error("unrecognized type "+p.t);}if(i[v]!=null){if(m==null){if(p.t=="e"&&m===null)u[i[v]]=null;else if(l!==undefined)u[i[v]]=l;else if(o&&m===null)u[i[v]]=null;else continue}else{u[i[v]]=(p.t==="n"&&typeof s.rawNumbers==="boolean"?s.rawNumbers:o)?m:tn(p,m,s)}if(m!=null)c=false}}return{row:u,isempty:c}}function Dk(e,r){if(e==null||e["!ref"]==null)return[];var t={t:"n",v:0},a=0,n=1,i=[],s=0,f="";var l={s:{r:0,c:0},e:{r:0,c:0}};var o=r||{};var c=o.range!=null?o.range:e["!ref"];if(o.header===1)a=1;else if(o.header==="A")a=2;else if(Array.isArray(o.header))a=3;else if(o.header==null)a=0;switch(typeof c){case"string":l=en(c);break;case"number":l=en(e["!ref"]);l.s.r=c;break;default:l=c;}if(a>0)n=0;var h=Wa(l.s.r);var u=[];var d=[];var v=0,p=0;var m=e["!data"]!=null;var g=l.s.r,b=0;var w={};if(m&&!e["!data"][g])e["!data"][g]=[];var k=o.skipHidden&&e["!cols"]||[];var A=o.skipHidden&&e["!rows"]||[];for(b=l.s.c;b<=l.e.c;++b){if((k[b]||{}).hidden)continue;u[b]=$a(b);t=m?e["!data"][g][b]:e[u[b]+h];switch(a){case 1:i[b]=b-l.s.c;break;case 2:i[b]=u[b];break;case 3:i[b]=o.header[b-l.s.c];break;default:if(t==null)t={w:"__EMPTY",t:"s"};f=s=tn(t,null,o);p=w[s]||0;if(!p)w[s]=1;else{do{f=s+"_"+p++}while(w[f]);w[s]=p;w[f]=1}i[b]=f;}}for(g=l.s.r+n;g<=l.e.r;++g){if((A[g]||{}).hidden)continue;var T=Fk(e,l,g,u,a,i,o);if(T.isempty===false||(a===1?o.blankrows!==false:!!o.blankrows))d[v++]=T.row}d.length=v;return d}var Pk=/"/g;function Lk(e,r,t,a,n,i,s,f,l){var o=true;var c=[],h="",u=Wa(t);var d=e["!data"]!=null;var v=d&&e["!data"][t]||[];for(var p=r.s.c;p<=r.e.c;++p){if(!a[p])continue;var m=d?v[p]:e[a[p]+u];if(m==null)h="";else if(m.v!=null){o=false;h=""+(l.rawNumbers&&m.t=="n"?m.v:tn(m,null,l));for(var g=0,b=0;g!==h.length;++g)if((b=h.charCodeAt(g))===n||b===i||b===34||l.forceQuotes){h='"'+h.replace(Pk,'""')+'"';break}if(h=="ID"&&f==0&&c.length==0)h='"ID"'}else if(m.f!=null&&!m.F){o=false;h="="+m.f;if(h.indexOf(",")>=0)h='"'+h.replace(Pk,'""')+'"'}else h="";c.push(h)}if(l.strip)while(c[c.length-1]==="")--c.length;if(l.blankrows===false&&o)return null;return c.join(s)}function Mk(e,r){var t=[];var a=r==null?{}:r;if(e==null||e["!ref"]==null)return"";var n=en(e["!ref"]);var i=a.FS!==undefined?a.FS:",",s=i.charCodeAt(0);var f=a.RS!==undefined?a.RS:"\n",l=f.charCodeAt(0);var o="",c=[];var h=a.skipHidden&&e["!cols"]||[];var u=a.skipHidden&&e["!rows"]||[];for(var d=n.s.c;d<=n.e.c;++d)if(!(h[d]||{}).hidden)c[d]=$a(d);var v=0;for(var p=n.s.r;p<=n.e.r;++p){if((u[p]||{}).hidden)continue;o=Lk(e,n,p,c,s,l,i,v,a);if(o==null){continue}if(o||a.blankrows!==false)t.push((v++?f:"")+o)}return t.join("")}function Uk(e,r){if(!r)r={};r.FS="\t";r.RS="\n";var t=Mk(e,r);if(typeof a=="undefined"||r.type=="string")return t;var n=a.utils.encode(1200,t,"str");return String.fromCharCode(255)+String.fromCharCode(254)+n}function Bk(e,r){var t="",a,n="";if(e==null||e["!ref"]==null)return[];var i=en(e["!ref"]),s="",f=[],l;var o=[];var c=e["!data"]!=null;for(l=i.s.c;l<=i.e.c;++l)f[l]=$a(l);for(var h=i.s.r;h<=i.e.r;++h){s=Wa(h);for(l=i.s.c;l<=i.e.c;++l){t=f[l]+s;a=c?(e["!data"][h]||[])[l]:e[t];n="";if(a===undefined)continue;else if(a.F!=null){t=a.F;if(!a.f)continue;n=a.f;if(t.indexOf(":")==-1)t=t+":"+t}if(a.f!=null)n=a.f;else if(r&&r.values===false)continue;else if(a.t=="z")continue;else if(a.t=="n"&&a.v!=null)n=""+a.v;else if(a.t=="b")n=a.v?"TRUE":"FALSE";else if(a.w!==undefined)n="'"+a.w;else if(a.v===undefined)continue;else if(a.t=="s")n="'"+a.v;else n=""+a.v;o[o.length]=t+"="+n}}return o}function Wk(e,r,t){var a=t||{};var n=e?e["!data"]!=null:a.dense;if(b!=null&&n==null)n=b;var i=+!a.skipHeader;var s=e||{};if(!e&&n)s["!data"]=[];var f=0,l=0;if(s&&a.origin!=null){if(typeof a.origin=="number")f=a.origin;else{var o=typeof a.origin=="string"?Ka(a.origin):a.origin;f=o.r;l=o.c}}var c={s:{c:0,r:0},e:{c:l,r:f+r.length-1+i}};if(s["!ref"]){var h=en(s["!ref"]);c.e.c=Math.max(c.e.c,h.e.c);c.e.r=Math.max(c.e.r,h.e.r);if(f==-1){f=h.e.r+1;c.e.r=f+r.length-1+i}}else{if(f==-1){f=0;c.e.r=r.length-1+i}}var u=a.header||[],d=0;var v=[];r.forEach(function(e,r){if(n&&!s["!data"][f+r+i])s["!data"][f+r+i]=[];if(n)v=s["!data"][f+r+i];ir(e).forEach(function(t){if((d=u.indexOf(t))==-1)u[d=u.length]=t;var o=e[t];var c="z";var h="";var p=n?"":$a(l+d)+Wa(f+r+i);var m=n?v[l+d]:s[p];if(o&&typeof o==="object"&&!(o instanceof Date)){if(n)v[l+d]=o;else s[p]=o}else{if(typeof o=="number")c="n";else if(typeof o=="boolean")c="b";else if(typeof o=="string")c="s";else if(o instanceof Date){c="d";if(!a.UTC)o=Dr(o);if(!a.cellDates){c="n";o=dr(o)}h=m!=null&&m.z&&Le(m.z)?m.z:a.dateNF||q[14]}else if(o===null&&a.nullError){c="e";o=0}if(!m){if(!n)s[p]=m={t:c,v:o};else v[l+d]=m={t:c,v:o}}else{m.t=c;m.v=o;delete m.w;delete m.R;if(h)m.z=h}if(h)m.z=h}})});c.e.c=Math.max(c.e.c,l+u.length-1);var p=Wa(f);if(n&&!s["!data"][f])s["!data"][f]=[];if(i)for(d=0;d<u.length;++d){if(n)s["!data"][f][d+l]={t:"s",v:u[d]};else s[$a(d+l)+p]={t:"s",v:u[d]}}s["!ref"]=Ja(c);return s}function zk(e,r){return Wk(null,e,r)}function Hk(e,r,t){if(typeof r=="string"){if(e["!data"]!=null){var a=Ka(r);if(!e["!data"][a.r])e["!data"][a.r]=[];return e["!data"][a.r][a.c]||(e["!data"][a.r][a.c]={t:"z"})}return e[r]||(e[r]={t:"z"})}if(typeof r!="number")return Hk(e,Ya(r));return Hk(e,$a(t||0)+Wa(r))}function Vk(e,r){if(typeof r=="number"){if(r>=0&&e.SheetNames.length>r)return r;throw new Error("Cannot find sheet # "+r)}else if(typeof r=="string"){var t=e.SheetNames.indexOf(r);if(t>-1)return t;throw new Error("Cannot find sheet name |"+r+"|")}else throw new Error("Cannot find sheet |"+r+"|")}function $k(e,r){var t={SheetNames:[],Sheets:{}};if(e)Xk(t,e,r||"Sheet1");return t}function Xk(e,r,t,a){var n=1;if(!t)for(;n<=65535;++n,t=undefined)if(e.SheetNames.indexOf(t="Sheet"+n)==-1)break;if(!t||e.SheetNames.length>=65535)throw new Error("Too many worksheets");if(a&&e.SheetNames.indexOf(t)>=0&&t.length<32){var i=t.match(/\d+$/);n=i&&+i[0]||0;var s=i&&t.slice(0,i.index)||t;for(++n;n<=65535;++n)if(e.SheetNames.indexOf(t=s+n)==-1)break}Fm(t);if(e.SheetNames.indexOf(t)>=0)throw new Error("Worksheet with name |"+t+"| already exists!");e.SheetNames.push(t);e.Sheets[t]=r;return t}function Gk(e,r,t){if(!e.Workbook)e.Workbook={};if(!e.Workbook.Sheets)e.Workbook.Sheets=[];var a=Vk(e,r);if(!e.Workbook.Sheets[a])e.Workbook.Sheets[a]={};switch(t){case 0:;case 1:;case 2:break;default:throw new Error("Bad sheet visibility setting "+t);}e.Workbook.Sheets[a].Hidden=t}function jk(e,r){e.z=r;return e}function Kk(e,r,t){if(!r){delete e.l}else{e.l={Target:r};if(t)e.l.Tooltip=t}return e}function Yk(e,r,t){return Kk(e,"#"+r,t)}function Zk(e,r,t){if(!e.c)e.c=[];e.c.push({t:r,a:t||"SheetJS"})}function Jk(e,r,t,a){var n=typeof r!="string"?r:en(r);var i=typeof r=="string"?r:Ja(r);for(var s=n.s.r;s<=n.e.r;++s)for(var f=n.s.c;f<=n.e.c;++f){var l=Hk(e,s,f);l.t="n";l.F=i;delete l.v;if(s==n.s.r&&f==n.s.c){l.f=t;if(a)l.D=true}}var o=Za(e["!ref"]);if(o.s.r>n.s.r)o.s.r=n.s.r;if(o.s.c>n.s.c)o.s.c=n.s.c;if(o.e.r<n.e.r)o.e.r=n.e.r;if(o.e.c<n.e.c)o.e.c=n.e.c;e["!ref"]=Ja(o);return e}var qk={encode_col:$a,encode_row:Wa,encode_cell:Ya,encode_range:Ja,decode_col:Va,decode_row:Ba,split_cell:ja,decode_cell:Ka,decode_range:Za,format_cell:tn,sheet_new:nn,sheet_add_aoa:sn,sheet_add_json:Wk,sheet_add_dom:xb,aoa_to_sheet:fn,json_to_sheet:zk,table_to_sheet:Ob,table_to_book:Ib,sheet_to_csv:Mk,sheet_to_txt:Uk,sheet_to_json:Dk,sheet_to_html:Sb,sheet_to_formulae:Bk,sheet_to_row_object_array:Dk,sheet_get_cell:Hk,book_new:$k,book_append_sheet:Xk,book_set_sheet_visibility:Gk,cell_set_number_format:jk,cell_set_hyperlink:Kk,cell_set_internal_link:Yk,cell_add_comment:Zk,sheet_set_array_formula:Jk,consts:{SHEET_VISIBLE:0,SHEET_HIDDEN:1,SHEET_VERY_HIDDEN:2}};var Qk;function eA(e){Qk=e}function rA(e,r){var t=Qk();var a=r==null?{}:r;if(e==null||e["!ref"]==null){t.push(null);return t}var n=en(e["!ref"]);var i=a.FS!==undefined?a.FS:",",s=i.charCodeAt(0);var f=a.RS!==undefined?a.RS:"\n",l=f.charCodeAt(0);var o="",c=[];var h=a.skipHidden&&e["!cols"]||[];var u=a.skipHidden&&e["!rows"]||[];for(var d=n.s.c;d<=n.e.c;++d)if(!(h[d]||{}).hidden)c[d]=$a(d);var v=n.s.r;var p=false,m=0;t._read=function(){if(!p){p=true;return t.push("\ufeff")}while(v<=n.e.r){++v;if((u[v-1]||{}).hidden)continue;o=Lk(e,n,v-1,c,s,l,i,m,a);if(o!=null){if(o||a.blankrows!==false)return t.push((m++?f:"")+o)}}return t.push(null)};return t}function tA(e,r){var t=Qk();var a=r||{};var n=a.header!=null?a.header:yb;var i=a.footer!=null?a.footer:Eb;t.push(n);var s=Za(e["!ref"]);t.push(_b(e,s,a));var f=s.s.r;var l=false;t._read=function(){if(f>s.e.r){if(!l){l=true;t.push("</table>"+i)}return t.push(null)}while(f<=s.e.r){t.push(Tb(e,s,f,a));++f;break}};return t}function aA(e,r){var t=Qk({objectMode:true});if(e==null||e["!ref"]==null){t.push(null);return t}var a={t:"n",v:0},n=0,i=1,s=[],f=0,l="";var o={s:{r:0,c:0},e:{r:0,c:0}};var c=r||{};var h=c.range!=null?c.range:e["!ref"];if(c.header===1)n=1;else if(c.header==="A")n=2;else if(Array.isArray(c.header))n=3;switch(typeof h){case"string":o=en(h);break;case"number":o=en(e["!ref"]);o.s.r=h;break;default:o=h;}if(n>0)i=0;var u=Wa(o.s.r);var d=[];var v=0;var p=e["!data"]!=null;var m=o.s.r,g=0;var b={};if(p&&!e["!data"][m])e["!data"][m]=[];var w=c.skipHidden&&e["!cols"]||[];var k=c.skipHidden&&e["!rows"]||[];for(g=o.s.c;g<=o.e.c;++g){if((w[g]||{}).hidden)continue;d[g]=$a(g);a=p?e["!data"][m][g]:e[d[g]+u];switch(n){case 1:s[g]=g-o.s.c;break;case 2:s[g]=d[g];break;case 3:s[g]=c.header[g-o.s.c];break;default:if(a==null)a={w:"__EMPTY",t:"s"};l=f=tn(a,null,c);v=b[f]||0;if(!v)b[f]=1;else{do{l=f+"_"+v++}while(b[l]);b[f]=v;b[l]=1}s[g]=l;}}m=o.s.r+i;t._read=function(){while(m<=o.e.r){if((k[m-1]||{}).hidden)continue;var r=Fk(e,o,m,d,n,s,c);++m;if(r.isempty===false||(n===1?c.blankrows!==false:!!c.blankrows)){t.push(r.row);return}}return t.push(null)};return t}function nA(e,r){var t=Qk();var a=r==null?{}:r;var n=+a.stride||10;if(!e.SSF)e.SSF=Ar(q);if(e.SSF){$e();Ve(e.SSF);a.revssf=lr(e.SSF);a.revssf[e.SSF[65535]]=0;a.ssf=e.SSF;a.cellXfs=[];Tv(a.cellXfs,{},{revssf:{General:0}})}e.SheetNames.forEach(function(r){var t=e.Sheets[r];if(!t||!t["!ref"])return;var n=Za(t["!ref"]);var i=t["!data"]!=null;var s=i?t["!data"]:[];var f={r:0,c:0};for(var l=n.s.r;l<=n.e.r;++l){f.r=l;if(i&&!s[l])continue;for(var o=n.s.c;o<=n.e.c;++o){f.c=o;var c=i?s[l][o]:t[$a(o)+Wa(l)];if(!c)continue;if(c.t=="d"&&c.z==null){c=Ar(c);c.z=q[14]}void Tv(a.cellXfs,c,a)}}});var i=xg(e,a);var s=0,f=0,l=e.Sheets[e.SheetNames[f]],o=en(l),c=-1,h=false;var u=[],d=0,v=false,p=[],m={r:0,c:0};t._read=function(){switch(s){case 0:{s=1;t.push(at);t.push("<Workbook"+Ut({xmlns:Gt.ss,"xmlns:o":Gt.o,"xmlns:x":Gt.x,"xmlns:ss":Gt.ss,"xmlns:dt":Gt.dt,"xmlns:html":Gt.html})+">")}break;case 1:{s=2;t.push(_g(e,a));t.push(Sg(e,a))}break;case 2:{s=3;t.push(i);t.push(Ig(e,a))}break;case 3:{h=false;if(f>=e.SheetNames.length){s=-1;t.push("");break}t.push("<Worksheet"+Ut({"ss:Name":bt(e.SheetNames[f])})+">");l=e.Sheets[e.SheetNames[f]];if(!l){t.push("</Worksheet>");return void++f}var r=Rg(l,a,f,e);if(r.length)t.push("<Names>"+r+"</Names>");if(!l["!ref"])return s=5;o=en(l["!ref"]);c=o.s.r;s=4}break;case 4:{if(c<0||c>o.e.r){if(h)t.push("</Table>");return void(s=5)}if(c<=o.s.r){if(l["!cols"])l["!cols"].forEach(function(e,r){oc(e);var a=!!e.width;var n=kv(r,e);var i={"ss:Index":r+1};if(a)i["ss:Width"]=nc(n.width);if(e.hidden)i["ss:Hidden"]="1";if(!h){h=true;t.push("<Table>")}t.push(Bt("Column",null,i))});v=l["!data"]!=null;if(v)p=l["!data"];m.r=m.c=0}for(var g=0;c<=o.e.r&&g<n;++c,++g){var b=[Pg(c,(l["!rows"]||[])[c])];m.r=c;if(!(v&&!p[c]))for(var w=o.s.c;w<=o.e.c;++w){m.c=w;var k=false;for(d=0;d!=u.length;++d){if(u[d].s.c>w)continue;if(u[d].s.r>c)continue;if(u[d].e.c<w)continue;if(u[d].e.r<c)continue;if(u[d].s.c!=w||u[d].s.r!=c)k=true;break}if(k)continue;var A=$a(w)+Wa(c),T=v?p[c][w]:l[A];b.push(Dg(T,A,l,a,f,e,m))}b.push("</Row>");if(!h){h=true;t.push("<Table>")}t.push(b.join(""))}}break;case 5:{t.push(Ng(l,a,f,e));if(l&&l["!autofilter"])t.push('<AutoFilter x:Range="'+nu(qa(l["!autofilter"].ref),{r:0,c:0})+'" xmlns="urn:schemas-microsoft-com:office:excel"></AutoFilter>');t.push("</Worksheet>");f++;c=-1;return void(s=3)};case-1:{s=-2;t.push("</Workbook>")}break;case-2:t.push(null);break;}};return t}var iA={to_json:aA,to_html:tA,to_csv:rA,to_xlml:nA,set_readable:eA};if(typeof Kg!=="undefined")e.parse_xlscfb=Kg;e.parse_zip=nk;e.read=mk;e.readFile=gk;e.readFileSync=gk;e.write=xk;e.writeFile=Ik;e.writeFileSync=Ik;e.writeFileAsync=Nk;e.utils=qk;e.writeXLSX=Sk;e.writeFileXLSX=Rk;e.set_fs=rr;e.set_cptable=g;e.SSF=Xe;if(typeof iA!=="undefined")e.stream=iA;if(typeof Qe!=="undefined")e.CFB=Qe;if(typeof require!=="undefined"){var sA=undefined;if((sA||{}).Readable)eA(sA.Readable);try{er=undefined}catch(au){}}}if(typeof exports!=="undefined")make_xlsx_lib(exports);else if(typeof module!=="undefined"&&module.exports)make_xlsx_lib(module.exports);else if(typeof define==="function"&&define.amd)define("xlsx",function(){if(!XLSX.version)make_xlsx_lib(XLSX);return XLSX});else make_xlsx_lib(XLSX);if(typeof window!=="undefined"&&!window.XLSX)try{window.XLSX=XLSX}catch(e){}
 
     </script>
+
     <script>
 // Las dos constantes fijan el proyecto; el resto de las direcciones se deriva de ellas.
 // La clave publishable solo lee: las escrituras pasan por la función emitir-planilla.
@@ -766,6 +295,8 @@ const HOJAS = {
   capacitacion: {
     hoja: "Capacitaciones",
     etiqueta: "Capacitaciones",
+    principal: "cursante_nombre",
+    detalle: "nombre_capacitacion",
     claveDuplicado: ["cursante_nombre", "nombre_capacitacion", "fecha_emision"],
     campos: [
       { nombre: "cursante_nombre", etiqueta: "Cursante", tipo: "texto", obligatorio: true, alias: ["cursante", "nombre_cursante", "nombre_del_cursante", "alumno"] },
@@ -777,6 +308,8 @@ const HOJAS = {
   sello: {
     hoja: "Sellos",
     etiqueta: "Sellos",
+    principal: "empresa_nombre",
+    detalle: "tipo_certificado",
     claveDuplicado: ["empresa_nombre", "tipo_certificado", "fecha_emision"],
     valoresPorDefecto: { tipo_certificado: "Sello CBHE" },
     campos: [
@@ -790,14 +323,14 @@ const HOJAS = {
 
 const estado = {
   tablas: null,
+  archivo: "",
   libro: null,
   porEmitir: 0,
   faltantes: [],
   incluirDuplicados: false,
   emision: new Map(),
-  erroresHoja: new Map(),
   enCurso: false,
-  fase: "vacio",
+  fase: "elegir",
   progreso: { hechas: 0, total: 0 },
   qrVencidos: new Set(),
 };
@@ -812,14 +345,14 @@ const nodo = (etiqueta, texto, clase) => {
 };
 const cuantosCertificados = (cantidad) => cantidad + (cantidad === 1 ? " certificado" : " certificados");
 const cuantosQr = (cantidad) => cantidad + " QR";
+const cuantosQrListos = (cantidad) => cantidad + (cantidad === 1 ? " QR listo" : " QR listos");
 const cuantasHojas = (cantidad) => cantidad + (cantidad === 1 ? " hoja" : " hojas");
 const cuantasFilas = (cantidad) => cantidad + (cantidad === 1 ? " fila" : " filas");
-const cuantasCargadas = (cantidad) => cantidad + (cantidad === 1 ? " cargada" : " cargadas");
+const cuantasEmitidas = (cantidad) => cantidad + (cantidad === 1 ? " emitida" : " emitidas");
 const cuantasConProblemas = (cantidad) => cantidad + " con problemas";
 const cuantasConError = (cantidad) => cantidad + " con error";
 const cuantasYaCargadas = (cantidad) => cantidad + (cantidad === 1 ? " ya cargada" : " ya cargadas");
 const contarFilas = (hojas) => hojas.reduce((total, hoja) => total + hoja.filas.length, 0);
-const contarPorEmitir = (hojas) => hojas.reduce((total, hoja) => total + filasPorEmitir(hoja).length, 0);
 const claveFila = (hoja, fila) => hoja.clave + ":" + fila.numero;
 const fechaCorta = new Intl.DateTimeFormat("es-BO", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 
@@ -1097,12 +630,6 @@ function descargarPlantilla() {
   XLSX.writeFile(libro, "planilla-certificados.xlsx");
 }
 
-function describirDestino(tablas) {
-  const nombres = Object.values(tablas);
-  const prueba = nombres.some((nombre) => nombre.endsWith("_test"));
-  return (prueba ? "Prueba" : "Producción") + " · " + nombres.join(" · ");
-}
-
 async function pedirExistentes(tabla, campos) {
   const existentes = [];
   for (let desde = 0; desde < MAXIMO_EXISTENTES; desde += PAGINA_EXISTENTES) {
@@ -1158,7 +685,15 @@ function filasPorEmitir(hoja) {
   });
 }
 
-/* Celdas y bloques */
+function contarPorEmitir(hojas) {
+  return hojas.reduce((total, hoja) => total + filasPorEmitir(hoja).length, 0);
+}
+
+function paresDeFilas() {
+  return estado.libro.hojas.flatMap((hoja) => hoja.filas.map((fila) => ({ hoja, fila })));
+}
+
+/* Tabla */
 
 function textoDeValor(campo, valor) {
   if (valor === undefined || valor === null || valor === "") return "";
@@ -1169,77 +704,31 @@ function textoDeValor(campo, valor) {
   return String(valor);
 }
 
-function chip(texto, variante) {
-  const elemento = nodo("span", undefined, "chip chip-" + variante);
-  const punto = nodo("span", undefined, "chip-punto");
-  punto.setAttribute("aria-hidden", "true");
-  elemento.append(punto, document.createTextNode(texto));
-  return elemento;
+function campoDe(hoja, clave) {
+  return HOJAS[hoja.clave].campos.find((campo) => campo.nombre === clave);
 }
 
-function alerta(texto, opciones = {}) {
-  const caja = nodo("div", undefined, "alerta");
-  caja.setAttribute("role", "alert");
-  const icono = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  icono.setAttribute("class", "icono");
-  icono.setAttribute("viewBox", "0 0 24 24");
-  icono.setAttribute("aria-hidden", "true");
-  const uso = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  uso.setAttribute("href", "#icono-alerta");
-  icono.append(uso);
-
-  const cuerpo = nodo("div", undefined, "alerta-cuerpo");
-  if (opciones.titulo) cuerpo.append(nodo("p", opciones.titulo, "alerta-titulo"));
-  cuerpo.append(nodo("p", texto, "alerta-texto"));
-  caja.append(icono, cuerpo);
-  return caja;
+function textoPrincipal(hoja, fila) {
+  const definicion = HOJAS[hoja.clave];
+  return textoDeValor(campoDe(hoja, definicion.principal), fila.datos[definicion.principal]);
 }
 
-function celdaDato(campo, fila) {
-  const valor = textoDeValor(campo, fila.datos[campo.nombre]);
-  const clases = ["celda-dato"];
-  if (campo.tipo === "fecha") clases.push("celda-fecha");
-  if (valor === "") clases.push("dato-vacio");
-  const celda = nodo("td", valor === "" ? "—" : valor, clases.join(" "));
-  celda.dataset.etiqueta = campo.etiqueta;
-  if (valor.length > 32) celda.title = valor;
+function textoDetalle(hoja, fila) {
+  const definicion = HOJAS[hoja.clave];
+  return textoDeValor(campoDe(hoja, definicion.detalle), valorEfectivo(hoja.clave, definicion.detalle, fila.datos));
+}
+
+function celdaTexto(texto, etiqueta) {
+  const celda = nodo("td", texto === "" ? "—" : texto, "celda-dato" + (texto === "" ? " dato-vacio" : ""));
+  celda.dataset.etiqueta = etiqueta;
+  if (texto.length > 32) celda.title = texto;
   return celda;
 }
 
-function mensajeCorto(mensaje) {
-  return mensaje.startsWith("HTTP ") ? mensaje.split(" · ")[0] : mensaje;
-}
-
-function celdaEstado(hoja, fila, clase, opciones = {}) {
-  const celda = nodo("td", undefined, clase);
-  celda.dataset.etiqueta = clase === "celda-resultado" ? "Resultado" : "Estado";
-  const cuerpo = nodo("div", undefined, "celda-cuerpo");
-  const actual = estadoDeFila(hoja, fila);
-  if (actual.tipo === "invalida") {
-    cuerpo.append(chip("Con problemas", "error"));
-    cuerpo.append(nodo("p", "Corregir en el archivo", "accion-estado"));
-    const lista = nodo("ul", undefined, "problemas");
-    for (const problema of fila.problemas) lista.append(nodo("li", problema));
-    cuerpo.append(lista);
-  } else if (actual.tipo === "duplicada" || actual.tipo === "duplicada-incluida") {
-    cuerpo.append(chip("Ya cargada", "duplicada"));
-    if (actual.tipo === "duplicada-incluida") cuerpo.append(nodo("span", "se incluirá", "chip-nota"));
-    cuerpo.append(nodo("code", actual.codigo, "codigo"));
-  } else if (actual.tipo === "error") {
-    cuerpo.append(chip("No se pudo escribir", "error"));
-    cuerpo.append(nodo("p", "Reintentar", "accion-estado"));
-    const detalle = nodo("span", mensajeCorto(actual.mensaje), "detalle-error");
-    detalle.title = actual.mensaje;
-    cuerpo.append(detalle);
-  } else if (actual.tipo === "escrita") {
-    cuerpo.append(chip("Emitido", "emitido"));
-    if (!opciones.codigoAparte) cuerpo.append(nodo("code", actual.codigo, "codigo"));
-  } else if (actual.tipo === "escribiendo") {
-    cuerpo.append(chip("Cargando…", "leyendo"));
-  } else {
-    cuerpo.append(chip("Lista", "lista"));
-  }
-  celda.append(cuerpo);
+function celdaFecha(fila, nombreCampo, etiqueta) {
+  const valor = textoDeValor(campoDe(estado.libro.hojas[0], nombreCampo), fila.datos[nombreCampo]);
+  const celda = nodo("td", valor === "" ? "—" : valor, "celda-dato celda-fecha" + (valor === "" ? " dato-vacio" : ""));
+  celda.dataset.etiqueta = etiqueta;
   return celda;
 }
 
@@ -1249,10 +738,43 @@ function numeroDeFila(fila) {
   return celda;
 }
 
-function marcoDeTabla(tabla) {
-  const marco = nodo("div", undefined, "tabla-marco");
-  marco.append(tabla);
-  return marco;
+function chip(texto, variante) {
+  const elemento = nodo("span", undefined, "chip chip-" + variante);
+  const punto = nodo("span", undefined, "chip-punto");
+  punto.setAttribute("aria-hidden", "true");
+  elemento.append(punto, document.createTextNode(texto));
+  return elemento;
+}
+
+function celdaEstado(hoja, fila, clase) {
+  const celda = nodo("td", undefined, clase);
+  celda.dataset.etiqueta = clase === "celda-resultado" ? "Resultado" : "Estado";
+  const cuerpo = nodo("div", undefined, "celda-cuerpo");
+  const actual = estadoDeFila(hoja, fila);
+  if (actual.tipo === "invalida") {
+    cuerpo.append(chip("Con problemas", "error"));
+    const lista = nodo("ul", undefined, "problemas");
+    for (const problema of fila.problemas) lista.append(nodo("li", problema));
+    cuerpo.append(lista);
+  } else if (actual.tipo === "duplicada" || actual.tipo === "duplicada-incluida") {
+    cuerpo.append(chip("Ya cargada", "duplicada"));
+    if (actual.tipo === "duplicada-incluida") cuerpo.append(nodo("span", "se incluirá", "chip-nota"));
+    cuerpo.append(nodo("code", actual.codigo, "codigo"));
+  } else if (actual.tipo === "error") {
+    cuerpo.append(chip("Con error", "error"));
+    const detalle = nodo("span", actual.mensaje, "detalle-error");
+    detalle.title = actual.mensaje;
+    cuerpo.append(detalle);
+  } else if (actual.tipo === "escrita") {
+    cuerpo.append(chip("Emitida", "emitido"));
+    cuerpo.append(nodo("code", actual.codigo, "codigo"));
+  } else if (actual.tipo === "escribiendo") {
+    cuerpo.append(chip("En curso", "leyendo"));
+  } else {
+    cuerpo.append(chip("Lista", "lista"));
+  }
+  celda.append(cuerpo);
+  return celda;
 }
 
 function celdaQr(hoja, fila, actual) {
@@ -1275,8 +797,8 @@ function celdaQr(hoja, fila, actual) {
     const imagen = document.createElement("img");
     imagen.src = actual.qr_url;
     imagen.alt = "";
-    imagen.width = 120;
-    imagen.height = 120;
+    imagen.width = 88;
+    imagen.height = 88;
     imagen.addEventListener("load", () => espera.remove(), { once: true });
     if (imagen.complete && imagen.naturalWidth > 0) espera.remove();
     enlace.append(imagen);
@@ -1299,12 +821,20 @@ function celdaQr(hoja, fila, actual) {
   return celda;
 }
 
-function tablaDeHoja(hoja, fase) {
-  const resultado = fase === "resultado";
-  const tabla = nodo("table", undefined, "tabla tabla-" + fase);
+function tabla() {
+  const resultado = estado.fase === "resultado";
+  const pares = paresDeFilas();
+  const marco = nodo("div", undefined, "tabla-marco");
+  const tabla = nodo("table", undefined, "tabla");
+  const leyenda = nodo("caption", "Filas de la planilla", "sr-only");
+  tabla.append(leyenda);
+
   const encabezado = nodo("tr");
   encabezado.append(nodo("th", "Fila"));
-  for (const campo of hoja.columnas) encabezado.append(nodo("th", campo.etiqueta));
+  encabezado.append(nodo("th", "Cursante o empresa"));
+  encabezado.append(nodo("th", "Capacitación o tipo"));
+  encabezado.append(nodo("th", "Emisión"));
+  encabezado.append(nodo("th", "Expiración"));
   encabezado.append(nodo("th", resultado ? "Resultado" : "Estado"));
   if (resultado) encabezado.append(nodo("th", "QR"));
   const thead = nodo("thead");
@@ -1312,175 +842,165 @@ function tablaDeHoja(hoja, fase) {
   tabla.append(thead);
 
   const tbody = nodo("tbody");
-  for (const fila of hoja.filas) {
-    if (resultado && !estado.emision.has(claveFila(hoja, fila))) continue;
+  if (pares.length === 0) {
+    const fila = nodo("tr");
+    const celda = nodo("td", "Las hojas no tienen filas.", "vacio-tabla");
+    celda.colSpan = resultado ? 7 : 6;
+    fila.append(celda);
+    tbody.append(fila);
+  }
+  for (const { hoja, fila } of pares) {
     const tr = nodo("tr");
     tr.append(numeroDeFila(fila));
-    for (const campo of hoja.columnas) tr.append(celdaDato(campo, fila));
+    tr.append(celdaTexto(textoPrincipal(hoja, fila), "Cursante o empresa"));
+    tr.append(celdaTexto(textoDetalle(hoja, fila), "Capacitación o tipo"));
+    tr.append(celdaFecha(fila, "fecha_emision", "Emisión"));
+    tr.append(celdaFecha(fila, "fecha_expiracion", "Expiración"));
     tr.append(celdaEstado(hoja, fila, resultado ? "celda-resultado" : "celda-estado"));
     if (resultado) tr.append(celdaQr(hoja, fila, estadoDeFila(hoja, fila)));
     tbody.append(tr);
   }
   tabla.append(tbody);
-  return marcoDeTabla(tabla);
+  marco.append(tabla);
+  return marco;
 }
 
-/* Revisión */
+/* Línea de estado */
 
-function tarjetaDeRevision(hoja) {
-  const tarjeta = nodo("article", undefined, "hoja");
-  const cabecera = nodo("div", undefined, "hoja-cabecera");
-  const titulo = nodo("h3");
-  titulo.append(document.createTextNode(hoja.etiqueta + " "));
-  const conteo = hoja.error
-    ? "sin leer"
-    : cuantasFilas(hoja.filas.length) + (hoja.conProblemas > 0 ? " · " + cuantasConProblemas(hoja.conProblemas) : "") + (hoja.duplicadas > 0 ? " · " + cuantasYaCargadas(hoja.duplicadas) : "");
-  titulo.append(nodo("span", "· " + conteo, "conteo"));
-  cabecera.append(titulo);
-  tarjeta.append(cabecera);
-
-  if (hoja.error) {
-    tarjeta.append(alerta(hoja.error));
-    return tarjeta;
+function causasDe(filas) {
+  const conteo = new Map();
+  for (const fila of filas) {
+    for (const problema of fila.problemas) conteo.set(problema, (conteo.get(problema) ?? 0) + 1);
   }
-  if (hoja.avisoDuplicados) tarjeta.append(alerta(hoja.avisoDuplicados));
-  for (const aviso of hoja.avisos) tarjeta.append(nodo("p", aviso, "aviso"));
-  if (hoja.filas.length === 0) {
-    tarjeta.append(nodo("p", "La hoja no tiene filas.", "vacio-hoja"));
-    return tarjeta;
-  }
-  tarjeta.append(tablaDeHoja(hoja, "revision"));
-  return tarjeta;
+  return [...conteo].map(([texto, cantidad]) => (cantidad > 1 ? texto + " (" + cantidad + ")" : texto)).join(" · ");
 }
 
-function pintarValidacion() {
-  if (!estado.libro) return;
+function agregarSegmento(contenedor, texto, clase) {
+  if (contenedor.childNodes.length > 0) contenedor.append(nodo("span", " · ", "separador"));
+  contenedor.append(nodo("span", texto, clase));
+}
+
+function pintarLinea() {
+  const linea = $("linea");
+  linea.textContent = "";
   const hojas = estado.libro.hojas;
-  const todas = hojas.flatMap((hoja) => hoja.filas);
-  const problemas = todas.filter((fila) => fila.problemas.length > 0).length;
-  const duplicadas = todas.filter((fila) => fila.duplicado).length;
+  const pares = paresDeFilas();
+  const resultado = estado.fase === "resultado";
 
-  const partes = [cuantasHojas(hojas.length), cuantosCertificados(todas.length)];
-  if (problemas > 0) partes.push(cuantasConProblemas(problemas));
-  if (duplicadas > 0) partes.push(cuantasYaCargadas(duplicadas));
-  $("resumen").textContent = partes.join(" · ");
-
-  const faltantes = estado.libro.faltantes;
-  if (faltantes.length > 0) {
-    $("faltante-texto").textContent = faltantes.length === 1 ? "Falta la hoja " + faltantes[0].etiqueta + "." : "Faltan las hojas " + faltantes.map((falta) => falta.etiqueta).join(" y ") + ".";
-    $("faltante-detalle").textContent = "Se revisa y se carga solo lo que trae el archivo.";
-    $("faltante").hidden = false;
-  } else {
-    $("faltante").hidden = true;
-  }
-
-  const contenedor = $("hojas");
-  contenedor.textContent = "";
-  for (const hoja of hojas) contenedor.append(tarjetaDeRevision(hoja));
-
-  const porEmitir = contarPorEmitir(hojas);
-  $("barra-resumen").textContent = porEmitir === 0 ? "Nada para emitir" : cuantosQr(porEmitir) + " para emitir";
-  $("incluir-texto").textContent = duplicadas > 0 && !estado.incluirDuplicados ? "Incluir ya cargadas (" + duplicadas + ")" : "Incluir ya cargadas";
-  estado.porEmitir = porEmitir;
-  $("escribir").textContent = porEmitir === 0 ? "Nada para emitir" : "Emitir " + cuantosQr(porEmitir);
-  $("escribir").disabled = porEmitir === 0 || estado.enCurso;
-}
-
-/* Resultado */
-
-function tarjetaDeResultado(hoja) {
-  const tarjeta = nodo("article", undefined, "hoja");
-  const cabecera = nodo("div", undefined, "hoja-cabecera");
-  const titulo = nodo("h3");
-  titulo.append(document.createTextNode(hoja.etiqueta + " "));
-  const emitidas = filasEnEstado(hoja, "escrita").length;
-  const errores = filasEnEstado(hoja, "error").length;
-  const conteo = [cuantasCargadas(emitidas), errores > 0 ? cuantasConError(errores) : ""].filter(Boolean).join(" · ");
-  titulo.append(nodo("span", "· " + conteo, "conteo"));
-  cabecera.append(titulo);
-
-  if (errores > 0 && !estado.enCurso) {
-    const boton = nodo("button", "Reintentar " + errores, "boton boton-secundario");
-    boton.type = "button";
-    boton.addEventListener("click", () => reintentarHoja(hoja));
-    cabecera.append(boton);
-  }
-  tarjeta.append(cabecera);
-
-  const erroresDeHoja = estado.erroresHoja.get(hoja.clave);
-  if (erroresDeHoja) tarjeta.append(alerta(erroresDeHoja, { titulo: "La hoja no se escribió" }));
-  tarjeta.append(tablaDeHoja(hoja, "resultado"));
-  return tarjeta;
-}
-
-function pintarResultado() {
-  if (!estado.libro) return;
-  const contenedor = $("resultados-hojas");
-  contenedor.textContent = "";
-  let emitidas = 0;
-  let errores = 0;
-  let sinQr = 0;
-  let vencidos = 0;
-
-  for (const hoja of estado.libro.hojas) {
-    const tocadas = hoja.filas.some((fila) => estado.emision.has(claveFila(hoja, fila)));
-    if (!tocadas) continue;
-    contenedor.append(tarjetaDeResultado(hoja));
-    for (const fila of hoja.filas) {
+  if (resultado) {
+    const emitidas = pares.filter(({ hoja, fila }) => estadoDeFila(hoja, fila).tipo === "escrita").length;
+    const errores = pares.filter(({ hoja, fila }) => estadoDeFila(hoja, fila).tipo === "error").length;
+    const sinQr = pares.filter(({ hoja, fila }) => {
       const actual = estadoDeFila(hoja, fila);
-      if (actual.tipo === "escrita") {
-        emitidas += 1;
-        if (!actual.qr_url) sinQr += 1;
-      }
-      if (actual.tipo === "error") errores += 1;
+      return actual.tipo === "escrita" && !actual.qr_url;
+    }).length;
+    const vencidos = pares.filter(({ hoja, fila }) => estado.qrVencidos.has(claveFila(hoja, fila))).length;
+
+    if (estado.enCurso && estado.progreso.hechas < estado.progreso.total) {
+      agregarSegmento(linea, "Cargando " + estado.progreso.hechas + " de " + estado.progreso.total + "…");
+    } else {
+      if (emitidas > 0) agregarSegmento(linea, cuantasEmitidas(emitidas));
+      if (errores > 0) agregarSegmento(linea, cuantasConError(errores), "linea-problemas");
+      if (sinQr > 0) agregarSegmento(linea, vencidos > 0 ? "QR no generado" : "Generando QR…");
+      else if (emitidas > 0) agregarSegmento(linea, cuantosQrListos(emitidas));
     }
-  }
-  for (const hoja of estado.libro.hojas) {
-    for (const fila of hoja.filas) {
-      if (estado.qrVencidos.has(claveFila(hoja, fila))) vencidos += 1;
-    }
+    return;
   }
 
-  const partes = [];
-  if (emitidas > 0) partes.push(cuantasCargadas(emitidas));
-  if (errores > 0) partes.push(cuantasConError(errores));
-  if (sinQr > 0) partes.push(vencidos > 0 ? "QR pendiente de reintento" : "QR en camino");
-  else if (emitidas > 0) partes.push("QR listos");
-  $("resumen-resultado").textContent = partes.join(" · ");
+  agregarSegmento(linea, cuantasHojas(hojas.length));
+  agregarSegmento(linea, cuantasFilas(pares.length));
+  const duplicadas = pares.filter(({ fila }) => fila.duplicado).length;
+  if (duplicadas > 0) agregarSegmento(linea, cuantasYaCargadas(duplicadas));
 
-  const enMarcha = estado.enCurso && estado.progreso.hechas < estado.progreso.total;
-  $("progreso").hidden = !enMarcha;
-  if (enMarcha) {
-    const { hechas, total } = estado.progreso;
-    $("progreso-texto").textContent = "Cargando " + hechas + " de " + total + "…";
-    $("progreso-valor").style.width = Math.round((hechas / total) * 100) + "%";
+  const conProblemas = pares.filter(({ fila }) => fila.problemas.length > 0);
+  if (conProblemas.length > 0) {
+    agregarSegmento(linea, cuantasConProblemas(conProblemas.length) + ": " + causasDe(conProblemas.map(({ fila }) => fila)), "linea-problemas");
   }
+  for (const hoja of hojas) {
+    if (hoja.error) agregarSegmento(linea, hoja.etiqueta + ": " + hoja.error, "linea-aviso");
+    else if (hoja.avisoDuplicados) agregarSegmento(linea, "No se pudieron consultar las filas ya cargadas.", "linea-aviso");
+  }
+  for (const falta of estado.libro.faltantes) {
+    agregarSegmento(linea, "Falta la hoja " + falta.etiqueta + ".", "linea-aviso");
+  }
+}
+
+/* Pintado */
+
+function pintarTabla() {
+  const contenedor = $("tabla-marco");
+  contenedor.textContent = "";
+  contenedor.setAttribute("aria-busy", estado.enCurso ? "true" : "false");
+  contenedor.append(tabla());
+}
+
+function pintarAcciones() {
+  const enCurso = estado.enCurso;
+  const resultado = estado.fase === "resultado";
+  const libro = estado.libro;
+  const hojas = libro?.hojas ?? [];
+  const pares = libro ? paresDeFilas() : [];
+  const errores = pares.filter(({ hoja, fila }) => estadoDeFila(hoja, fila).tipo === "error").length;
+  const duplicadas = pares.filter(({ fila }) => fila.duplicado).length;
+
+  estado.porEmitir = libro ? contarPorEmitir(hojas) : 0;
+
+  const emitir = $("escribir");
+  emitir.textContent = estado.porEmitir > 0 ? "Emitir " + cuantosQr(estado.porEmitir) : "Emitir QR";
+  emitir.disabled = enCurso || !libro || estado.porEmitir === 0;
+  emitir.hidden = Boolean(libro) && resultado && estado.porEmitir === 0;
+
+  const incluir = $("incluir");
+  incluir.disabled = enCurso;
+  incluir.checked = estado.incluirDuplicados;
+  $("incluir-texto").textContent = "Incluir ya cargadas (" + duplicadas + ")";
+  $("opcion-incluir").hidden = !libro || duplicadas === 0;
+
+  const cambiar = $("cambiar");
+  cambiar.disabled = enCurso;
+
+  const reintentar = $("reintentar");
+  reintentar.textContent = "Reintentar " + errores;
+  reintentar.disabled = enCurso;
+  reintentar.hidden = errores === 0 || enCurso;
+}
+
+function pintar() {
+  const libro = estado.libro;
+  $("carga").hidden = Boolean(libro);
+  $("libro").hidden = !libro;
+  if (libro) {
+    $("archivo-nombre").textContent = estado.archivo;
+    $("archivo-nombre").title = estado.archivo;
+    $("archivo-meta").textContent = cuantasHojas(libro.hojas.length) + " · " + cuantasFilas(contarFilas(libro.hojas));
+    pintarLinea();
+    pintarTabla();
+    const enMarcha = estado.enCurso && estado.progreso.hechas < estado.progreso.total && estado.progreso.total > 0;
+    $("progreso").hidden = !enMarcha;
+    if (enMarcha) $("progreso-valor").style.width = Math.round((estado.progreso.hechas / estado.progreso.total) * 100) + "%";
+  }
+  pintarAcciones();
 }
 
 /* Emisión */
 
 function marcarEnCurso(valor) {
   estado.enCurso = valor;
-  $("resultado").setAttribute("aria-busy", valor ? "true" : "false");
-  $("cambiar").disabled = valor;
-  $("incluir").disabled = valor;
-  $("escribir").disabled = valor || estado.porEmitir === 0;
+  $("tarjeta").setAttribute("aria-busy", valor ? "true" : "false");
 }
 
 async function emitirHoja(hoja, filas) {
   if (filas.length === 0) return;
-  estado.erroresHoja.delete(hoja.clave);
   for (const fila of filas) estado.emision.set(claveFila(hoja, fila), { tipo: "escribiendo" });
-  pintarResultado();
+  pintar();
 
   let resultados;
   try {
     resultados = await emitirEn(hoja.clave, filas.map((fila) => fila.datos));
   } catch (error) {
     for (const fila of filas) estado.emision.set(claveFila(hoja, fila), { tipo: "error", mensaje: error.message });
-    estado.erroresHoja.set(hoja.clave, error.message);
     estado.progreso.hechas += filas.length;
-    pintarResultado();
+    pintar();
     return;
   }
 
@@ -1495,7 +1015,7 @@ async function emitirHoja(hoja, filas) {
     }
     estado.progreso.hechas += 1;
   }
-  pintarResultado();
+  pintar();
 }
 
 async function esperarQr() {
@@ -1508,7 +1028,7 @@ async function esperarQr() {
   }
   if (pendientes.length === 0) return;
   for (const pendiente of pendientes) estado.qrVencidos.delete(claveFila(pendiente.hoja, pendiente.fila));
-  pintarResultado();
+  pintar();
 
   const porHoja = new Map();
   for (const pendiente of pendientes) {
@@ -1534,7 +1054,7 @@ async function esperarQr() {
         estado.emision.get(claveFila(hoja, pendiente.fila)).qr_url = encontrada.qr_url;
       }
     }
-    pintarResultado();
+    pintar();
     if (pendientes.every((pendiente) => estadoDeFila(pendiente.hoja, pendiente.fila).qr_url)) return;
   }
 
@@ -1544,46 +1064,46 @@ async function esperarQr() {
 }
 
 async function escribirTodo() {
-  const pendientes = estado.libro.hojas.flatMap((hoja) => filasPorEmitir(hoja));
-  if (pendientes.length === 0) return;
+  if (!estado.libro || estado.enCurso) return;
+  const pendientes = estado.libro.hojas.reduce((total, hoja) => total + filasPorEmitir(hoja).length, 0);
+  if (pendientes === 0) return;
   marcarEnCurso(true);
   estado.fase = "resultado";
-  estado.progreso = { hechas: 0, total: pendientes.length };
-  $("resultado").hidden = false;
-  pintarResultado();
-  $("t-resultado").focus();
+  estado.progreso = { hechas: 0, total: pendientes };
+  pintar();
   for (const hoja of estado.libro.hojas) {
     if (hoja.error) continue;
     await emitirHoja(hoja, filasPorEmitir(hoja));
   }
   await esperarQr();
   marcarEnCurso(false);
-  pintarValidacion();
-  pintarResultado();
-  $("resumen-resultado").focus();
+  pintar();
+  $("linea").focus({ preventScroll: true });
 }
 
-async function reintentarHoja(hoja) {
-  if (estado.enCurso) return;
-  const pendientes = filasEnEstado(hoja, "error");
-  if (pendientes.length === 0) return;
+async function reintentarPendientes() {
+  if (!estado.libro || estado.enCurso) return;
+  const grupos = estado.libro.hojas
+    .map((hoja) => ({ hoja, filas: filasEnEstado(hoja, "error") }))
+    .filter((grupo) => grupo.filas.length > 0);
+  if (grupos.length === 0) return;
   marcarEnCurso(true);
-  estado.progreso = { hechas: 0, total: pendientes.length };
-  pintarResultado();
-  await emitirHoja(hoja, pendientes);
+  estado.progreso = { hechas: 0, total: grupos.reduce((total, grupo) => total + grupo.filas.length, 0) };
+  pintar();
+  for (const grupo of grupos) await emitirHoja(grupo.hoja, grupo.filas);
   await esperarQr();
   marcarEnCurso(false);
-  pintarValidacion();
-  pintarResultado();
-  $("resumen-resultado").focus();
+  pintar();
+  $("linea").focus({ preventScroll: true });
 }
 
 async function reintentarQr() {
   if (estado.enCurso) return;
   marcarEnCurso(true);
+  pintar();
   await esperarQr();
   marcarEnCurso(false);
-  pintarResultado();
+  pintar();
 }
 
 /* Carga del archivo */
@@ -1603,48 +1123,35 @@ function ocultarMensaje() {
   $("mensaje-texto").textContent = "";
 }
 
-function zonaLeyendo(archivo) {
+function zonaLeyendo() {
   $("zona").classList.add("leyendo");
   $("zona").setAttribute("aria-busy", "true");
   $("zona-titulo").textContent = "Leyendo planilla…";
-  $("zona-ayuda").textContent = archivo.name;
 }
 
 function zonaLista() {
   $("zona").classList.remove("leyendo");
   $("zona").removeAttribute("aria-busy");
-  $("zona-titulo").textContent = "Arrastra la planilla .xlsx o haz clic";
-  $("zona-ayuda").textContent = "Hojas Capacitaciones y Sellos";
-}
-
-function mostrarPlanilla() {
-  $("preparacion").hidden = false;
-  $("archivo-cargado").hidden = true;
+  $("zona-titulo").textContent = "Soltá la planilla .xlsx";
 }
 
 async function cargarArchivo(archivo) {
   if (estado.enCurso) return;
   if (!esPlanilla(archivo)) {
     mostrarMensaje(archivo.name + " no es un Excel válido.", false);
-    mostrarPlanilla();
     return;
   }
-  if (!estado.tablas) {
-    mostrarMensaje("Sin conexión con el servicio. Reintentá la conexión antes de cargar la planilla.", true);
-    mostrarPlanilla();
-    return;
-  }
+  if (!estado.tablas) await promesaConexion;
+  if (!estado.tablas) return;
 
   estado.libro = null;
   estado.emision = new Map();
-  estado.erroresHoja = new Map();
   estado.qrVencidos = new Set();
-  estado.fase = "vacio";
+  estado.fase = "elegir";
   estado.progreso = { hechas: 0, total: 0 };
+  estado.archivo = archivo.name;
   ocultarMensaje();
-  $("validacion").hidden = true;
-  $("resultado").hidden = true;
-  zonaLeyendo(archivo);
+  zonaLeyendo();
 
   try {
     const libro = leerLibro(new Uint8Array(await archivo.arrayBuffer()));
@@ -1658,142 +1165,77 @@ async function cargarArchivo(archivo) {
       try {
         marcarDuplicados(hoja, await pedirExistentes(hoja.tabla, HOJAS[hoja.clave].claveDuplicado));
       } catch (error) {
-        hoja.avisoDuplicados = "No se pudieron consultar las filas ya cargadas: " + error.message;
+        hoja.avisoDuplicados = true;
+        mostrarMensaje("No se pudieron consultar las filas ya cargadas: " + error.message, false);
       }
     }
 
     estado.libro = libro;
     estado.faltantes = libro.faltantes;
     estado.incluirDuplicados = false;
-    $("incluir").checked = false;
-    $("archivo-nombre").textContent = archivo.name;
-    $("archivo-nombre").title = archivo.name;
-    const filas = contarFilas(libro.hojas);
-    $("archivo-meta").textContent = cuantasHojas(libro.hojas.length) + " · " + cuantosCertificados(filas);
-    $("preparacion").hidden = true;
-    $("archivo-cargado").hidden = false;
-    $("validacion").hidden = false;
-    estado.fase = "revision";
-    pintarValidacion();
-    $("t-revision").focus();
+    estado.fase = "revisar";
+    pintar();
+    $("linea").focus({ preventScroll: true });
   } catch (error) {
     mostrarMensaje("No se pudo leer la planilla: " + error.message, false);
-    mostrarPlanilla();
   } finally {
     zonaLista();
   }
 }
 
-function preguntar(opciones, alAceptar) {
-  const dialogo = $("dialogo");
-  $("dialogo-titulo").textContent = opciones.titulo;
-  $("dialogo-texto").textContent = opciones.texto;
-  $("dialogo-detalle").textContent = opciones.detalle ?? "";
-  $("dialogo-detalle").hidden = !opciones.detalle;
-  $("dialogo-aceptar").textContent = opciones.aceptar;
-  dialogo.returnValue = "";
-  const alCerrar = () => {
-    dialogo.removeEventListener("close", alCerrar);
-    if (dialogo.returnValue === "si") alAceptar();
-  };
-  dialogo.addEventListener("close", alCerrar);
-  dialogo.showModal();
-}
-
 async function conectar() {
   $("reintentar-conexion").hidden = true;
-  $("salud").classList.remove("conectada", "sin-conexion");
-  $("salud-texto").textContent = "Comprobando base…";
   try {
     estado.tablas = await pedirTablas();
-    $("entorno-texto").textContent = describirDestino(estado.tablas);
-    $("salud").classList.add("conectada");
-    $("salud-texto").textContent = "Base conectada";
     ocultarMensaje();
   } catch (error) {
     estado.tablas = null;
-    $("salud").classList.add("sin-conexion");
-    $("salud-texto").textContent = "Sin conexión";
-    mostrarMensaje("No se pudo consultar la función: " + error.message, true);
+    mostrarMensaje("No se pudo consultar el servicio. " + error.message, true);
   }
 }
 
 /* Eventos */
 
-const barraAcciones = $("barra-acciones");
-const medirBarra = () => {
-  const alto = barraAcciones.getClientRects().length > 0 ? Math.ceil(barraAcciones.getBoundingClientRect().height) : 0;
-  document.documentElement.style.setProperty("--alto-barra", alto + "px");
-};
-new ResizeObserver(medirBarra).observe(barraAcciones);
-medirBarra();
-
-const panelPlanilla = $("panel-planilla");
-let arrastres = 0;
+let promesaConexion = conectar();
 
 $("archivo").addEventListener("change", (evento) => {
   const archivo = evento.target.files?.[0];
   evento.target.value = "";
   if (archivo) cargarArchivo(archivo);
 });
-$("zona").addEventListener("click", () => $("archivo").click());
-$("cambiar").addEventListener("click", () => {
-  if (estado.fase === "resultado") {
-    preguntar(
-      { titulo: "Cambiar de archivo", texto: "Se pierden los códigos y QR de esta carga.", aceptar: "Cambiar" },
-      () => $("archivo").click(),
-    );
-    return;
-  }
-  $("archivo").click();
-});
-$("reintentar-conexion").addEventListener("click", conectar);
-$("dialogo-cancelar").addEventListener("click", () => $("dialogo").close("no"));
-$("dialogo-aceptar").addEventListener("click", () => $("dialogo").close("si"));
 
-panelPlanilla.addEventListener("dragenter", (evento) => {
+$("elegir").addEventListener("click", () => $("archivo").click());
+$("cambiar").addEventListener("click", () => $("archivo").click());
+$("plantilla").addEventListener("click", descargarPlantilla);
+$("reintentar-conexion").addEventListener("click", () => {
+  promesaConexion = conectar();
+});
+$("incluir").addEventListener("change", (evento) => {
+  estado.incluirDuplicados = evento.target.checked;
+  pintar();
+});
+$("escribir").addEventListener("click", escribirTodo);
+$("reintentar").addEventListener("click", reintentarPendientes);
+
+const zona = $("zona");
+let arrastres = 0;
+zona.addEventListener("dragenter", (evento) => {
   evento.preventDefault();
   arrastres += 1;
-  panelPlanilla.classList.add("arrastrando");
+  zona.classList.add("arrastrando");
 });
-panelPlanilla.addEventListener("dragover", (evento) => evento.preventDefault());
-panelPlanilla.addEventListener("dragleave", () => {
+zona.addEventListener("dragover", (evento) => evento.preventDefault());
+zona.addEventListener("dragleave", () => {
   arrastres = Math.max(0, arrastres - 1);
-  if (arrastres === 0) panelPlanilla.classList.remove("arrastrando");
+  if (arrastres === 0) zona.classList.remove("arrastrando");
 });
-panelPlanilla.addEventListener("drop", (evento) => {
+zona.addEventListener("drop", (evento) => {
   evento.preventDefault();
   arrastres = 0;
-  panelPlanilla.classList.remove("arrastrando");
+  zona.classList.remove("arrastrando");
   const archivo = evento.dataTransfer?.files?.[0];
   if (archivo) cargarArchivo(archivo);
 });
-
-$("incluir").addEventListener("change", (evento) => {
-  estado.incluirDuplicados = evento.target.checked;
-  pintarValidacion();
-});
-
-$("plantilla").addEventListener("click", descargarPlantilla);
-
-$("escribir").addEventListener("click", () => {
-  if (estado.enCurso || !estado.libro) return;
-  const total = contarPorEmitir(estado.libro.hojas);
-  if (total === 0) return;
-  const faltan = estado.libro.faltantes.map((falta) => falta.etiqueta).join(" y ");
-  preguntar(
-    {
-      titulo: "Emitir QR",
-      texto: "Vas a emitir " + cuantosQr(total) + ".",
-      detalle: faltan ? "Falta la hoja " + faltan + ". Se emite solo lo que trae el archivo." : "Los QR quedan públicos en el sitio de verificación.",
-      aceptar: "Emitir " + cuantosQr(total),
-    },
-    escribirTodo,
-  );
-});
-
-conectar();
-
     </script>
   </body>
 </html>
