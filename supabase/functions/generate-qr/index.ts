@@ -1,7 +1,8 @@
 /**
  * generate-qr — Supabase Edge Function (Deno)
  *
- * Triggered by Database Webhooks on INSERT into capacitacion or sello.
+ * Triggered by Database Webhooks on INSERT into capacitacion or sello, and into
+ * their copies capacitacion_test / sello_test used for test loads.
  * Generates a QR PNG encoding the public verification URL, uploads it
  * to the certificados-qr Storage bucket, and UPDATEs the triggering
  * row with the public URL.
@@ -17,6 +18,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+const TABLAS_CON_QR = [
+  "capacitacion",
+  "sello",
+  "capacitacion_test",
+  "sello_test",
+];
 
 interface WebhookPayload {
   record: {
@@ -69,11 +77,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    if (table !== "capacitacion" && table !== "sello") {
+    if (!TABLAS_CON_QR.includes(table)) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Invalid table: "${table}". Expected "capacitacion" or "sello".`,
+          error: `Invalid table: "${table}". Expected one of: ${TABLAS_CON_QR.join(", ")}.`,
         }),
         { status: 400, headers: { "Content-Type": "application/json" } },
       );
