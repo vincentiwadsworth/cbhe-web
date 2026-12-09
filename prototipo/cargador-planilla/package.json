@@ -1,0 +1,14 @@
+{
+  "name": "cargador-planilla-prototipo",
+  "private": true,
+  "type": "module",
+  "description": "PROTOTIPO descartable: carga de certificados desde Excel.",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env servidor.mjs",
+    "armar-planilla": "node prueba/armar-planilla.mjs"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "xlsx": "^0.18.5"
+  }
+}

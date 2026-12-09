@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Cargar certificados · CBHE</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="estilos.css" />
+  </head>
+  <body>
+    <header class="cabecera">
+      <div class="cabecera-titulo">
+        <h1>Cargar certificados</h1>
+        <p class="entorno"><span class="entorno-punto" aria-hidden="true"></span>Producción · cbhe.org.bo</p>
+      </div>
+      <p id="salud" class="salud" role="status">
+        <span class="salud-punto" aria-hidden="true"></span>
+        <span id="salud-texto">Comprobando base…</span>
+      </p>
+    </header>
+
+    <main>
+      <section class="panel" id="panel-planilla" aria-labelledby="t-planilla">
+        <div class="panel-cabecera">
+          <h2 id="t-planilla">Planilla</h2>
+        </div>
+
+        <div id="preparacion">
+          <button type="button" id="zona" class="zona">
+            <span class="zona-icono" aria-hidden="true">
+              <svg class="icono" viewBox="0 0 24 24"><path d="M12 16V5m0 0 4 4m-4-4L8 9"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            </span>
+            <span class="zona-titulo" id="zona-titulo">Arrastra la planilla .xlsx o haz clic</span>
+            <span class="zona-ayuda" id="zona-ayuda">Máximo 20 MB</span>
+          </button>
+
+          <div class="plantilla">
+            <p class="plantilla-texto">Dos hojas: Capacitaciones y Sellos.</p>
+            <a class="boton boton-secundario" href="/api/plantilla.xlsx" download="planilla-certificados.xlsx">
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg>
+              Descargar plantilla
+            </a>
+          </div>
+
+          <div id="mensaje" class="alerta" role="alert" hidden>
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+            <div class="alerta-cuerpo">
+              <p id="mensaje-texto" class="alerta-texto"></p>
+              <a id="mensaje-accion" class="alerta-accion" href="/api/plantilla.xlsx" download="planilla-certificados.xlsx" hidden>Descargar plantilla</a>
+            </div>
+          </div>
+
+          <dl class="contrato">
+            <div><dt>Capacitaciones</dt><dd>Cursante* · Capacitación · Emisión* · Expiración</dd></div>
+            <div><dt>Sellos</dt><dd>Empresa* · Tipo · Emisión* · Expiración</dd></div>
+          </dl>
+          <p class="contrato-nota">* obligatoria</p>
+        </div>
+
+        <div id="archivo-cargado" class="archivo" hidden>
+          <svg class="icono archivo-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+          <span class="archivo-datos">
+            <span class="archivo-nombre" id="archivo-nombre"></span>
+            <span class="archivo-meta" id="archivo-meta"></span>
+          </span>
+          <button type="button" class="boton boton-secundario" id="cambiar">Cambiar archivo</button>
+        </div>
+
+        <input id="archivo" type="file" accept=".xlsx,.xls" hidden />
+      </section>
+
+      <section class="panel" id="validacion" aria-labelledby="t-revision" hidden>
+        <div class="panel-cabecera">
+          <div class="panel-titulo">
+            <h2 id="t-revision" tabindex="-1">Revisión</h2>
+            <p id="resumen" class="resumen" aria-live="polite"></p>
+          </div>
+        </div>
+        <div id="faltante" class="alerta alerta-aviso" role="alert" hidden>
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          <div class="alerta-cuerpo">
+            <p class="alerta-titulo" id="faltante-texto"></p>
+            <p class="alerta-texto" id="faltante-detalle"></p>
+          </div>
+        </div>
+        <div id="hojas" class="hojas"></div>
+        <div id="barra-acciones" class="barra-acciones">
+          <div class="barra-datos">
+            <p id="barra-resumen" class="barra-resumen"></p>
+            <label class="opcion" for="incluir">
+              <input id="incluir" type="checkbox" />
+              <span id="incluir-texto">Incluir ya cargadas</span>
+            </label>
+          </div>
+          <button id="escribir" class="boton boton-primario" type="button"></button>
+        </div>
+        <pre id="crudo" hidden></pre>
+      </section>
+
+      <section class="panel" id="resultado" aria-labelledby="t-resultado" hidden>
+        <div class="panel-cabecera">
+          <div class="panel-titulo">
+            <h2 id="t-resultado" tabindex="-1">Resultado</h2>
+            <p id="resumen-resultado" class="resumen" tabindex="-1" aria-live="polite"></p>
+          </div>
+          <div class="progreso" id="progreso" role="status" hidden>
+            <span class="progreso-barra"><span id="progreso-valor"></span></span>
+            <span class="progreso-texto" id="progreso-texto"></span>
+          </div>
+        </div>
+        <div id="resultados-hojas" class="hojas"></div>
+        <pre id="crudo-resultado" hidden></pre>
+      </section>
+    </main>
+
+    <footer class="pie">Prototipo local · no es la herramienta final</footer>
+
+    <dialog id="dialogo" class="dialogo" aria-labelledby="dialogo-titulo">
+      <h2 id="dialogo-titulo" class="dialogo-titulo"></h2>
+      <p id="dialogo-texto" class="dialogo-texto"></p>
+      <p id="dialogo-detalle" class="dialogo-detalle" hidden></p>
+      <div class="dialogo-acciones">
+        <button type="button" class="boton boton-secundario" id="dialogo-cancelar">Cancelar</button>
+        <button type="button" class="boton boton-primario" id="dialogo-aceptar"></button>
+      </div>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>
