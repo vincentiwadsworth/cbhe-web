@@ -4,6 +4,7 @@
  * Emite por lote las filas de una hoja: pide el código a la base, inserta cada fila con la clave secreta y devuelve el resultado de todas.
  * La llama el navegador sin usuario autenticado, así que solo escribe en las dos tablas de TABLAS y rechaza las columnas que completa el sistema.
  *
+ * GET  { "tablas": { "capacitacion": "capacitacion_test", "sello": "sello_test" } }
  * POST { "tabla": "capacitacion", "filas": [ { "cursante_nombre": "…" } ] }
  * 200  { "tabla": "capacitacion", "resultados": [
  *          { "fila": 1, "id": "…", "codigo": "CBHE-C-…" },
@@ -55,6 +56,11 @@ function tablas(): Tabla[] {
   ];
 }
 
+/** Nombre lógico → tabla física, para que el cliente lea las mismas filas que la función escribe. */
+function mapaDeTablas(): Record<string, string> {
+  return Object.fromEntries(tablas().map((tabla) => [tabla.nombre, tabla.fisica]));
+}
+
 function resolverTabla(nombre: string): Tabla | null {
   const buscado = nombre.trim();
   return tablas().find((tabla) => tabla.nombre === buscado) ?? null;
@@ -64,7 +70,7 @@ function resolverTabla(nombre: string): Tabla | null {
 function cabecerasCors(req: Request): Record<string, string> {
   const origen = req.headers.get("origin") ?? "";
   const cabeceras: Record<string, string> = {
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, apikey, Authorization",
     "Vary": "Origin",
   };
@@ -176,6 +182,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: cors });
+  }
+  if (req.method === "GET") {
+    return respuestaJson({ tablas: mapaDeTablas() }, 200, cors);
   }
   if (req.method !== "POST") {
     return respuestaJson({ error: "Método no permitido." }, 405, cors);
