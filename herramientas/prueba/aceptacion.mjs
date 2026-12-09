@@ -55,7 +55,6 @@ async function cargarPlaywright() {
 
 function prepararCarpetas() {
   rmSync(TRABAJO, { recursive: true, force: true });
-  rmSync(CAPTURAS, { recursive: true, force: true });
   mkdirSync(SOLO_HTML, { recursive: true });
   mkdirSync(LIBROS, { recursive: true });
   mkdirSync(CAPTURAS, { recursive: true });
@@ -171,6 +170,8 @@ const captura = async (nombre) => {
 const textoPagina = () => pagina.evaluate(() => document.body.innerText.replace(/\s+/g, " ").trim());
 const textoTabla = () =>
   pagina.$$eval("#tabla-marco tbody tr", (filas) => filas.map((fila) => fila.innerText.replace(/\s+/g, " ").trim()));
+const ROTULOS = ["Capacitaciones", "Sellos"];
+const filasDeDatos = (filas) => filas.filter((fila) => !ROTULOS.includes(fila));
 const textoLinea = () => pagina.$eval("#linea", (nodo) => nodo.innerText.replace(/\s+/g, " ").trim());
 
 async function elegirLibro(ruta) {
@@ -222,11 +223,12 @@ try {
   await pagina.goto(pathToFileURL(join(SOLO_HTML, "cargador-planilla.html")).href, { waitUntil: "load" });
   await pagina.waitForFunction(() => document.getElementById("mensaje").hidden || !document.getElementById("reintentar-conexion").hidden, null, { timeout: 30000 });
   dato("Origen: " + (await pagina.evaluate(() => location.protocol + "//" + location.host)));
+  comprobar(!(await pagina.getByRole("alert").isVisible()), "la pantalla abre sin mensaje de error");
+  comprobar(await pagina.getByText("Soltá la planilla .xlsx").isVisible(), "la zona de carga está a la vista");
 
   comprobar((await pagina.textContent("h1")).trim() === "Generador de QR para verificación de certificados CBHE", "el título nombra el generador de QR");
   comprobar((await pagina.locator(".banda-texto").innerText()).trim() === "Versión de prueba: estos QR no verifican en el sitio", "la banda de prueba se lee al abrir");
   const inicio = await textoPagina();
-  comprobar(inicio.includes("Soltá la planilla .xlsx"), "la zona de carga invita a soltar la planilla");
   comprobar(inicio.toUpperCase().includes("COLUMNAS POR HOJA"), "el contrato del archivo vive dentro de la zona");
   comprobar(inicio.includes("Cursante* · Capacitación · Emisión* · Expiración") && inicio.includes("Empresa* · Tipo · Emisión* · Expiración"), "las columnas esperadas se leen en la zona");
   comprobar(await pagina.getByRole("button", { name: "Descargar plantilla" }).isVisible(), "la plantilla se descarga desde la zona");
@@ -260,21 +262,26 @@ try {
   comprobar(lineaB.includes("2 hojas") && lineaB.includes("3 filas"), "la línea cuenta dos hojas y tres filas");
   comprobar(lineaB.includes("1 ya cargada"), "la fila sembrada figura como ya cargada");
   const filasB = await textoTabla();
-  comprobar(filasB.length === 3, "la tabla lista las tres filas");
-  comprobar(filasB.some((fila) => fila.includes("Ya cargada") && fila.includes(semilla.codigo)), "la fila ya cargada muestra su código");
-  comprobar(filasB.filter((fila) => fila.includes("Lista")).length === 2, "las otras dos quedan listas para emitir");
+  comprobar(filasB.filter((fila) => ROTULOS.includes(fila)).join(",") === "Capacitaciones,Sellos", "cada hoja agrupa sus filas con su rótulo visible");
+  const datosB = filasDeDatos(filasB);
+  comprobar(datosB.length === 3, "la tabla lista las tres filas de datos");
+  comprobar(datosB.some((fila) => fila.includes("Ya cargada") && fila.includes(semilla.codigo)), "la fila ya cargada muestra su código");
+  comprobar(datosB.filter((fila) => fila.includes("Lista")).length === 2, "las otras dos quedan listas para emitir");
   comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 2 QR", "el botón ofrece los dos QR pendientes");
   await captura("b-revision");
 
   paso("C · La misma tabla pasa a resultado con código y QR");
   await emitir();
   await esperarQr(2);
-  const filasC = await textoTabla();
+  const filasC = filasDeDatos(await textoTabla());
   const emitidasC = filasC.filter((fila) => fila.includes("Emitida"));
   const codigosC = codigosDe(emitidasC);
   comprobar(emitidasC.length === 2 && codigosC.length === 2, "se emitieron dos filas");
   comprobar(filasC.some((fila) => fila.includes("Ya cargada") && fila.includes(semilla.codigo)), "la fila ya cargada sigue marcada y no se reescribió");
-  comprobar((await pagina.$$eval("#tabla-marco table", (tablas) => tablas.length)) === 1, "la tabla es una sola, sin paneles nuevos");
+  for (const fila of emitidasC) {
+    const codigo = (fila.match(/CBHE-[CS]-[A-Za-z0-9]+/) ?? [])[0];
+    comprobar(Boolean(codigo) && fila.split(codigo).length - 1 === 1, "la fila emitida de " + codigo + " muestra su código una sola vez");
+  }
   comprobar((await pagina.$$eval("#tabla-marco thead th", (th) => th.map((t) => t.textContent.trim()))).join(",") === "Fila,Cursante o empresa,Capacitación o tipo,Emisión,Expiración,Resultado,QR", "la tabla de resultado conserva las columnas y suma QR");
   for (const codigo of codigosC) {
     const tabla = tablas[codigo.startsWith("CBHE-S-") ? "sello" : "capacitacion"];
@@ -293,13 +300,13 @@ try {
   const lineaD = await textoLinea();
   dato("Línea: " + lineaD);
   comprobar(lineaD.includes("1 con problemas: Falta empresa"), "la línea resume la causa con su conteo");
-  const filasD = await textoTabla();
+  const filasD = filasDeDatos(await textoTabla());
   comprobar(filasD.some((fila) => fila.includes("Con problemas") && fila.includes("Falta empresa")), "la fila sin empresa informa el motivo");
   comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 2 QR", "solo las filas válidas cuentan para emitir");
   await captura("d-invalida");
   await emitir();
   await esperarQr(2);
-  const filasD2 = await textoTabla();
+  const filasD2 = filasDeDatos(await textoTabla());
   comprobar(codigosDe(filasD2).length === 2, "las dos filas válidas se emitieron");
   comprobar(filasD2.some((fila) => fila.includes("Con problemas") && !/CBHE-/.test(fila)), "la fila inválida no se emitió");
   dato("Línea: " + (await textoLinea()));
@@ -328,7 +335,7 @@ try {
   });
   await emitir();
   await esperarQr(1);
-  const filasE = await textoTabla();
+  const filasE = filasDeDatos(await textoTabla());
   const codigosE = codigosDe(filasE);
   dato("Línea: " + (await textoLinea()));
   comprobar(codigosE.length === 1 && codigosE[0].startsWith("CBHE-C-"), "Capacitaciones escribió su fila");
@@ -356,7 +363,7 @@ try {
   dato("Filas después del reintento: capacitacion " + despues.capacitacion + " · sello " + despues.sello);
   comprobar(despues.capacitacion === antes.capacitacion, "el reintento no repite la hoja ya emitida");
   comprobar(despues.sello === antes.sello + 1, "el reintento escribe solo la fila pendiente");
-  comprobar((await textoTabla()).every((fila) => !fila.includes("Con error")), "no quedan filas con error");
+  comprobar(filasDeDatos(await textoTabla()).every((fila) => !fila.includes("Con error")), "no quedan filas con error");
   dato("Línea: " + (await textoLinea()));
   await captura("e-reintento");
 
@@ -365,7 +372,7 @@ try {
   comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 5 QR", "la planilla del ZIP cuenta cinco filas por emitir");
   await emitir();
   await esperarQr(5);
-  comprobar((await textoTabla()).filter((fila) => fila.includes("Emitida")).length === 5, "las cinco filas se emitieron");
+  comprobar(filasDeDatos(await textoTabla()).filter((fila) => fila.includes("Emitida")).length === 5, "las cinco filas se emitieron");
   const botonZip = pagina.getByRole("button", { name: "Descargar QR (ZIP)" });
   comprobar(await botonZip.isVisible(), "el botón del ZIP aparece con las filas emitidas");
   await captura("f-resultado-zip");
@@ -376,12 +383,16 @@ try {
   const entradas = leerZip(readFileSync(rutaZip));
   const nombres = entradas.map((entrada) => entrada.nombre);
   dato("Nombres: " + nombres.join(" · "));
+  const bases = nombres.map((nombre) => nombre.replace(/ \(\d+\)\.png$/, "").replace(/\.png$/, ""));
+  comprobar(bases.every((base) => base.length <= 60), "el nombre base de cada entrada no supera los 60 caracteres");
   comprobar(entradas.length === 5, "el ZIP trae un PNG por fila emitida");
   const firmaPng = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
   comprobar(entradas.every((entrada) => entrada.datos.subarray(0, 4).equals(firmaPng)), "cada entrada es un PNG");
   comprobar(nombres.includes("CURSANTE ZIP " + SUFIJO + " UNO - Uso de extintores - 2026-10-01.png"), "el nombre de la capacitación lleva cursante, curso y fecha");
   comprobar(nombres.includes("EMPRESA ZIP " + SUFIJO + " UNO - Sello CBHE - 2026-10-02.png"), "el nombre del sello lleva empresa, tipo y fecha");
   const colision = nombres.filter((nombre) => nombre.startsWith("CURSANTE ZIP " + SUFIJO + " A"));
+  const basesLargas = colision.map((nombre) => nombre.replace(/ \(\d+\)\.png$/, "").replace(/\.png$/, ""));
+  comprobar(basesLargas.length === 2 && basesLargas.every((base) => base.includes("2026-10-03") && base.includes("Curso largo")), "el nombre recortado conserva la fecha y el detalle");
   const tallos = colision.map((nombre) => nombre.replace(/ \(2\)\.png$/, ".png"));
   comprobar(colision.length === 2 && tallos[0] === tallos[1] && colision.some((nombre) => nombre.endsWith(" (2).png")), "dos filas con el mismo nombre generan archivos distintos");
   comprobar(new Set(nombres).size === nombres.length, "no hay dos archivos con el mismo nombre");

@@ -108,6 +108,7 @@ button, input { font: inherit; }
 .tabla th:nth-child(7) { width: 7.5rem; }
 .tabla th:first-child, .tabla td:first-child { padding-left: 0; }
 .tabla th:last-child, .tabla td:last-child { padding-right: 0; }
+.tabla .fila-grupo th { width: auto; padding: 1rem 0 0.5rem; background: var(--superficie-suave); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--suave); }
 
 .celda-cuerpo { min-width: 0; }
 .celda-numero { color: var(--tenue); font-variant-numeric: tabular-nums; }
@@ -126,7 +127,6 @@ button, input { font: inherit; }
 .chip-duplicada { color: var(--dup); background: var(--dup-fondo); border-color: var(--dup-borde); }
 .chip-error { color: var(--err); background: var(--err-fondo); border-color: var(--err-borde); }
 .chip-leyendo { color: var(--marca); background: var(--marca-suave); border-color: #c9dcf0; }
-.chip-nota { margin-left: 0.375rem; font-size: 0.6875rem; font-weight: 600; color: var(--dup); white-space: nowrap; }
 
 .problemas { margin: 0.375rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.125rem; font-size: 0.75rem; line-height: 1.4; color: var(--err); overflow-wrap: anywhere; }
 .detalle-error { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 0.25rem; font-size: 0.75rem; line-height: 1.4; color: var(--err); overflow-wrap: anywhere; }
@@ -139,7 +139,6 @@ button, input { font: inherit; }
 .qr-vencido { border-color: var(--dup-borde); background: var(--dup-fondo); }
 .qr-vencido .qr-espera { color: var(--dup); font-weight: 600; }
 .qr-reintento { display: inline-block; margin-top: 0.375rem; padding: 0 0.5rem; min-height: 1.75rem; border: 1px solid var(--dup-borde); border-radius: var(--radio-chip); background: var(--superficie); color: var(--dup); font: inherit; font-size: 0.6875rem; font-weight: 600; cursor: pointer; }
-.qr-codigo { display: block; margin-top: 0.375rem; }
 
 .alerta { display: flex; align-items: flex-start; gap: 0.625rem; margin-top: 1rem; padding: 0.75rem 0.875rem; border: 1px solid var(--err-borde); border-radius: 10px; background: var(--err-fondo); color: var(--err-texto); font-size: 0.875rem; line-height: 1.45; }
 .alerta .icono { color: var(--err); margin-top: 1px; }
@@ -147,16 +146,12 @@ button, input { font: inherit; }
 .alerta-texto { overflow-wrap: anywhere; }
 .alerta-accion { margin-top: 0.375rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
-.acciones { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.25rem -1.5rem -1.5rem; padding: 0.875rem 1.5rem; border-top: 1px solid var(--borde); border-radius: 0 0 var(--radio-tarjeta) var(--radio-tarjeta); background: var(--superficie); }
-.acciones-datos { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; min-width: 0; }
+.acciones { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; margin: 1.25rem -1.5rem -1.5rem; padding: 0.875rem 1.5rem; border-top: 1px solid var(--borde); border-radius: 0 0 var(--radio-tarjeta) var(--radio-tarjeta); background: var(--superficie); }
 .acciones-botones { display: flex; align-items: center; gap: 0.5rem; }
 
 .progreso { margin: 0 0 0.75rem; }
 .progreso-barra { display: block; height: 4px; border-radius: 2px; background: #eceaea; overflow: hidden; }
 #progreso-valor { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--marca); transition: width 0.2s ease-out; }
-
-.opcion { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; font-size: 0.875rem; color: var(--suave); cursor: pointer; }
-.opcion input { width: 16px; height: 16px; margin: 0; accent-color: var(--marca); }
 
 .boton { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.5rem 1rem; border: 1px solid transparent; border-radius: var(--radio-control); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
 .boton-primario { background: var(--marca); border-color: var(--marca); color: #ffffff; }
@@ -231,12 +226,6 @@ button, input { font: inherit; }
           </div>
 
           <div class="acciones">
-            <div class="acciones-datos">
-              <label class="opcion" id="opcion-incluir" for="incluir" hidden>
-                <input id="incluir" type="checkbox" />
-                <span id="incluir-texto">Incluir ya cargadas</span>
-              </label>
-            </div>
             <div class="acciones-botones">
               <button id="zip" class="boton boton-primario" type="button" hidden>Descargar QR (ZIP)</button>
               <button id="reintentar" class="boton boton-secundario" type="button" hidden></button>
@@ -285,6 +274,7 @@ const URL_FUNCION = URL_PROYECTO + "/functions/v1/emitir-planilla";
 const URL_REST = URL_PROYECTO + "/rest/v1";
 const COLUMNAS_DEL_SISTEMA = ["id", "codigo", "created_at", "qr_url"];
 const MAX_LARGO_TEXTO = 300;
+const MAX_NOMBRE_BASE = 60;
 const ESPERA_QR_MS = 2000;
 const INTENTOS_QR = 15;
 const PAGINA_EXISTENTES = 1000;
@@ -328,7 +318,6 @@ const estado = {
   libro: null,
   porEmitir: 0,
   faltantes: [],
-  incluirDuplicados: false,
   emision: new Map(),
   enCurso: false,
   armandoZip: false,
@@ -345,7 +334,6 @@ const nodo = (etiqueta, texto, clase) => {
   if (clase) elemento.className = clase;
   return elemento;
 };
-const cuantosCertificados = (cantidad) => cantidad + (cantidad === 1 ? " certificado" : " certificados");
 const cuantosQr = (cantidad) => cantidad + " QR";
 const cuantosQrListos = (cantidad) => cantidad + (cantidad === 1 ? " QR listo" : " QR listos");
 const cuantasHojas = (cantidad) => cantidad + (cantidad === 1 ? " hoja" : " hojas");
@@ -667,11 +655,7 @@ function estadoDeFila(hoja, fila) {
   const guardado = estado.emision.get(claveFila(hoja, fila));
   if (guardado) return guardado;
   if (fila.problemas.length > 0) return { tipo: "invalida" };
-  if (fila.duplicado) {
-    return estado.incluirDuplicados
-      ? { tipo: "duplicada-incluida", codigo: fila.duplicado.codigo }
-      : { tipo: "duplicada", codigo: fila.duplicado.codigo };
-  }
+  if (fila.duplicado) return { tipo: "duplicada", codigo: fila.duplicado.codigo };
   return { tipo: "lista" };
 }
 
@@ -681,10 +665,7 @@ function filasEnEstado(hoja, tipo) {
 
 function filasPorEmitir(hoja) {
   if (hoja.error || hoja.avisoDuplicados) return [];
-  return hoja.filas.filter((fila) => {
-    const tipo = estadoDeFila(hoja, fila).tipo;
-    return tipo === "lista" || tipo === "duplicada-incluida";
-  });
+  return hoja.filas.filter((fila) => estadoDeFila(hoja, fila).tipo === "lista");
 }
 
 function contarPorEmitir(hojas) {
@@ -727,8 +708,8 @@ function celdaTexto(texto, etiqueta) {
   return celda;
 }
 
-function celdaFecha(fila, nombreCampo, etiqueta) {
-  const valor = textoDeValor(campoDe(estado.libro.hojas[0], nombreCampo), fila.datos[nombreCampo]);
+function celdaFecha(hoja, fila, nombreCampo, etiqueta) {
+  const valor = textoDeValor(campoDe(hoja, nombreCampo), fila.datos[nombreCampo]);
   const celda = nodo("td", valor === "" ? "—" : valor, "celda-dato celda-fecha" + (valor === "" ? " dato-vacio" : ""));
   celda.dataset.etiqueta = etiqueta;
   return celda;
@@ -758,9 +739,8 @@ function celdaEstado(hoja, fila, clase) {
     const lista = nodo("ul", undefined, "problemas");
     for (const problema of fila.problemas) lista.append(nodo("li", problema));
     cuerpo.append(lista);
-  } else if (actual.tipo === "duplicada" || actual.tipo === "duplicada-incluida") {
+  } else if (actual.tipo === "duplicada") {
     cuerpo.append(chip("Ya cargada", "duplicada"));
-    if (actual.tipo === "duplicada-incluida") cuerpo.append(nodo("span", "se incluirá", "chip-nota"));
     cuerpo.append(nodo("code", actual.codigo, "codigo"));
   } else if (actual.tipo === "error") {
     cuerpo.append(chip("Con error", "error"));
@@ -805,7 +785,7 @@ function celdaQr(hoja, fila, actual) {
     if (imagen.complete && imagen.naturalWidth > 0) espera.remove();
     enlace.append(imagen);
     marco.append(enlace);
-    cuerpo.append(marco, nodo("code", actual.codigo, "codigo qr-codigo"));
+    cuerpo.append(marco);
     return celda;
   }
 
@@ -818,14 +798,15 @@ function celdaQr(hoja, fila, actual) {
     boton.type = "button";
     boton.setAttribute("aria-label", "Reintentar el QR de " + actual.codigo);
     boton.addEventListener("click", reintentarQr);
-    cuerpo.append(boton, nodo("code", actual.codigo, "codigo qr-codigo"));
+    cuerpo.append(boton);
   }
   return celda;
 }
 
 function tabla() {
   const resultado = estado.fase === "resultado";
-  const pares = paresDeFilas();
+  const hojas = estado.libro.hojas;
+  const columnas = resultado ? 7 : 6;
   const marco = nodo("div", undefined, "tabla-marco");
   const tabla = nodo("table", undefined, "tabla");
   const leyenda = nodo("caption", "Filas de la planilla", "sr-only");
@@ -844,23 +825,32 @@ function tabla() {
   tabla.append(thead);
 
   const tbody = nodo("tbody");
-  if (pares.length === 0) {
+  if (contarFilas(hojas) === 0) {
     const fila = nodo("tr");
     const celda = nodo("td", "Las hojas no tienen filas.", "vacio-tabla");
-    celda.colSpan = resultado ? 7 : 6;
+    celda.colSpan = columnas;
     fila.append(celda);
     tbody.append(fila);
   }
-  for (const { hoja, fila } of pares) {
-    const tr = nodo("tr");
-    tr.append(numeroDeFila(fila));
-    tr.append(celdaTexto(textoPrincipal(hoja, fila), "Cursante o empresa"));
-    tr.append(celdaTexto(textoDetalle(hoja, fila), "Capacitación o tipo"));
-    tr.append(celdaFecha(fila, "fecha_emision", "Emisión"));
-    tr.append(celdaFecha(fila, "fecha_expiracion", "Expiración"));
-    tr.append(celdaEstado(hoja, fila, resultado ? "celda-resultado" : "celda-estado"));
-    if (resultado) tr.append(celdaQr(hoja, fila, estadoDeFila(hoja, fila)));
-    tbody.append(tr);
+  for (const hoja of hojas) {
+    if (hoja.filas.length === 0) continue;
+    const grupo = nodo("tr", undefined, "fila-grupo");
+    const rotulo = nodo("th", hoja.etiqueta);
+    rotulo.colSpan = columnas;
+    rotulo.scope = "rowgroup";
+    grupo.append(rotulo);
+    tbody.append(grupo);
+    for (const fila of hoja.filas) {
+      const tr = nodo("tr");
+      tr.append(numeroDeFila(fila));
+      tr.append(celdaTexto(textoPrincipal(hoja, fila), "Cursante o empresa"));
+      tr.append(celdaTexto(textoDetalle(hoja, fila), "Capacitación o tipo"));
+      tr.append(celdaFecha(hoja, fila, "fecha_emision", "Emisión"));
+      tr.append(celdaFecha(hoja, fila, "fecha_expiracion", "Expiración"));
+      tr.append(celdaEstado(hoja, fila, resultado ? "celda-resultado" : "celda-estado"));
+      if (resultado) tr.append(celdaQr(hoja, fila, estadoDeFila(hoja, fila)));
+      tbody.append(tr);
+    }
   }
   tabla.append(tbody);
   marco.append(tabla);
@@ -910,7 +900,7 @@ function pintarLinea() {
   }
 
   agregarSegmento(linea, cuantasHojas(hojas.length));
-  agregarSegmento(linea, cuantasFilas(pares.length));
+  agregarSegmento(linea, cuantasFilas(contarFilas(hojas)));
   const duplicadas = pares.filter(({ fila }) => fila.duplicado).length;
   if (duplicadas > 0) agregarSegmento(linea, cuantasYaCargadas(duplicadas));
 
@@ -943,7 +933,6 @@ function pintarAcciones() {
   const hojas = libro?.hojas ?? [];
   const pares = libro ? paresDeFilas() : [];
   const errores = pares.filter(({ hoja, fila }) => estadoDeFila(hoja, fila).tipo === "error").length;
-  const duplicadas = pares.filter(({ fila }) => fila.duplicado).length;
 
   estado.porEmitir = libro ? contarPorEmitir(hojas) : 0;
 
@@ -952,19 +941,13 @@ function pintarAcciones() {
   emitir.disabled = enCurso || !libro || estado.porEmitir === 0;
   emitir.hidden = Boolean(libro) && resultado && estado.porEmitir === 0;
 
-  const incluir = $("incluir");
-  incluir.disabled = enCurso;
-  incluir.checked = estado.incluirDuplicados;
-  $("incluir-texto").textContent = "Incluir ya cargadas (" + duplicadas + ")";
-  $("opcion-incluir").hidden = !libro || duplicadas === 0;
-
   const cambiar = $("cambiar");
   cambiar.disabled = enCurso;
 
   const escritas = libro ? pares.filter(({ hoja, fila }) => estadoDeFila(hoja, fila).tipo === "escrita") : [];
   const zip = $("zip");
-  zip.hidden = !libro || !resultado || escritas.length === 0 || escritas.some(({ hoja, fila }) => !estadoDeFila(hoja, fila).qr_url);
-  zip.disabled = enCurso || estado.armandoZip;
+  zip.hidden = !libro || !resultado || escritas.length === 0;
+  zip.disabled = enCurso || estado.armandoZip || !escritas.some(({ hoja, fila }) => Boolean(estadoDeFila(hoja, fila).qr_url));
 
   const reintentar = $("reintentar");
   reintentar.textContent = "Reintentar " + errores;
@@ -1072,7 +1055,7 @@ async function esperarQr() {
 
 async function escribirTodo() {
   if (!estado.libro || estado.enCurso) return;
-  const pendientes = estado.libro.hojas.reduce((total, hoja) => total + filasPorEmitir(hoja).length, 0);
+  const pendientes = contarPorEmitir(estado.libro.hojas);
   if (pendientes === 0) return;
   marcarEnCurso(true);
   estado.fase = "resultado";
@@ -1189,12 +1172,26 @@ function empaquetarZip(archivos) {
   return new Blob([...locales, ...centrales, new Uint8Array(fin.buffer)], { type: "application/zip" });
 }
 
+/** Nombre del PNG sin extensión ni sufijo de colisión: "principal - detalle - fecha", de hasta 60 caracteres. */
 function nombreBaseDe(hoja, fila) {
   const definicion = HOJAS[hoja.clave];
-  const principal = String(fila.datos[definicion.principal] ?? "").trim();
-  const detalle = String(valorEfectivo(hoja.clave, definicion.detalle, fila.datos) ?? "").trim();
-  const emision = String(fila.datos.fecha_emision ?? "").trim();
-  return [principal, detalle, emision].filter((parte) => parte !== "").join(" - ").replace(/[\\/:*?"<>|]/g, "-").slice(0, 60).trim();
+  const limpiar = (texto) => String(texto ?? "").trim().replace(/[\\/:*?"<>|]/g, "-").trim();
+  const principal = limpiar(fila.datos[definicion.principal]);
+  const detalle = limpiar(valorEfectivo(hoja.clave, definicion.detalle, fila.datos));
+  const emision = limpiar(fila.datos.fecha_emision);
+  const unir = (partes) => partes.filter((parte) => parte !== "").join(" - ");
+
+  const completo = unir([principal, detalle, emision]);
+  if (completo.length <= MAX_NOMBRE_BASE) return completo;
+
+  // La fecha y el detalle no se recortan: el principal cede el lugar que falta.
+  const cola = unir([detalle, emision]);
+  const lugarPrincipal = MAX_NOMBRE_BASE - cola.length - (cola === "" ? 0 : 3);
+  if (lugarPrincipal > 0) return unir([principal.slice(0, lugarPrincipal).trim(), cola]);
+
+  // El detalle tampoco entra entero: se recorta él y la fecha queda completa.
+  const lugarDetalle = MAX_NOMBRE_BASE - emision.length - (emision === "" ? 0 : 3);
+  return unir([detalle.slice(0, Math.max(0, lugarDetalle - 3)).trim(), emision]);
 }
 
 function nombresDeQr() {
@@ -1220,7 +1217,7 @@ async function descargarZip() {
   if (archivos.length === 0) return;
   estado.armandoZip = true;
   $("zip").disabled = true;
-  $("zip").textContent = "Armando ZIP…";
+  $("zip").textContent = "Descargando QR…";
   try {
     const partes = [];
     for (const archivo of archivos) {
@@ -1310,7 +1307,6 @@ async function cargarArchivo(archivo) {
 
     estado.libro = libro;
     estado.faltantes = libro.faltantes;
-    estado.incluirDuplicados = false;
     estado.fase = "revisar";
     pintar();
     $("linea").focus({ preventScroll: true });
@@ -1347,10 +1343,6 @@ $("cambiar").addEventListener("click", () => $("archivo").click());
 $("plantilla").addEventListener("click", descargarPlantilla);
 $("reintentar-conexion").addEventListener("click", () => {
   promesaConexion = conectar();
-});
-$("incluir").addEventListener("change", (evento) => {
-  estado.incluirDuplicados = evento.target.checked;
-  pintar();
 });
 $("escribir").addEventListener("click", escribirTodo);
 $("reintentar").addEventListener("click", reintentarPendientes);
