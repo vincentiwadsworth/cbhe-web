@@ -7,8 +7,9 @@
     <title>Cargar planillas · CBHE</title>
     <link rel="icon" href="data:," />
     <style>
+/* La página abre por file:// sin el CSS del sitio y fija sus colores acá. `fondo`, `marca` y `texto` toman `background`, `primary` y `on-background` de src/styles/global.css; los grises y los pares de estado son derivados porque el sitio no define borde de tabla ni chip de error. */
 :root {
-  --fondo: #f4f2f3;
+  --fondo: #f5f3f4;
   --superficie: #ffffff;
   --borde: #e3e0e1;
   --borde-tenue: #efecec;
@@ -68,6 +69,8 @@ a { color: var(--marca); text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
 .panel h2:focus, .resumen:focus { outline: none; }
 ::selection { background: var(--marca-suave); }
+
+.iconos { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 .icono {
   width: 1rem;
@@ -598,6 +601,10 @@ a { color: var(--marca); text-underline-offset: 2px; }
     </style>
   </head>
   <body>
+    <svg class="iconos" aria-hidden="true" focusable="false">
+      <symbol id="icono-alerta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></symbol>
+    </svg>
+
     <header class="cabecera">
       <div class="cabecera-titulo">
         <h1>Cargar planillas</h1>
@@ -630,7 +637,7 @@ a { color: var(--marca); text-underline-offset: 2px; }
           </p>
 
           <div id="mensaje" class="alerta" role="alert" hidden>
-            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><use href="#icono-alerta"/></svg>
             <div class="alerta-cuerpo">
               <p id="mensaje-texto" class="alerta-texto"></p>
               <button type="button" id="reintentar-conexion" class="alerta-accion" hidden>Reintentar conexión</button>
@@ -664,7 +671,7 @@ a { color: var(--marca); text-underline-offset: 2px; }
           </div>
         </div>
         <div id="faltante" class="alerta alerta-aviso" role="alert" hidden>
-          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><use href="#icono-alerta"/></svg>
           <div class="alerta-cuerpo">
             <p class="alerta-titulo" id="faltante-texto"></p>
             <p class="alerta-texto" id="faltante-detalle"></p>
@@ -806,6 +813,13 @@ const nodo = (etiqueta, texto, clase) => {
 const cuantosCertificados = (cantidad) => cantidad + (cantidad === 1 ? " certificado" : " certificados");
 const cuantosQr = (cantidad) => cantidad + " QR";
 const cuantasHojas = (cantidad) => cantidad + (cantidad === 1 ? " hoja" : " hojas");
+const cuantasFilas = (cantidad) => cantidad + (cantidad === 1 ? " fila" : " filas");
+const cuantasCargadas = (cantidad) => cantidad + (cantidad === 1 ? " cargada" : " cargadas");
+const cuantasConProblemas = (cantidad) => cantidad + " con problemas";
+const cuantasConError = (cantidad) => cantidad + " con error";
+const cuantasYaCargadas = (cantidad) => cantidad + (cantidad === 1 ? " ya cargada" : " ya cargadas");
+const contarFilas = (hojas) => hojas.reduce((total, hoja) => total + hoja.filas.length, 0);
+const contarPorEmitir = (hojas) => hojas.reduce((total, hoja) => total + filasPorEmitir(hoja).length, 0);
 const claveFila = (hoja, fila) => hoja.clave + ":" + fila.numero;
 const fechaCorta = new Intl.DateTimeFormat("es-BO", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 
@@ -1053,11 +1067,21 @@ function mensajeDeRespuesta(estadoHttp, texto) {
   return "HTTP " + estadoHttp + " · " + (detalle || "sin detalle");
 }
 
-async function pedirTablas() {
-  const respuesta = await fetch(URL_FUNCION, { headers: cabecerasPublicas(), signal: AbortSignal.timeout(TIEMPO_LECTURA_MS) });
+/** Único punto de salida HTTP: agrega las cabeceras, corta por tiempo y traduce el error de la respuesta. */
+async function pedir(url, opciones = {}) {
+  const respuesta = await fetch(url, {
+    method: opciones.metodo ?? "GET",
+    body: opciones.cuerpo,
+    headers: { ...cabecerasPublicas(), ...(opciones.cabeceras ?? {}) },
+    signal: AbortSignal.timeout(opciones.tiempo ?? TIEMPO_LECTURA_MS),
+  });
   const texto = await respuesta.text();
   if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
-  const datos = JSON.parse(texto);
+  return texto === "" ? null : JSON.parse(texto);
+}
+
+async function pedirTablas() {
+  const datos = await pedir(URL_FUNCION);
   if (!datos.tablas) throw new Error("La función no devolvió el mapa de tablas.");
   return datos.tablas;
 }
@@ -1083,13 +1107,7 @@ async function pedirExistentes(tabla, campos) {
   const existentes = [];
   for (let desde = 0; desde < MAXIMO_EXISTENTES; desde += PAGINA_EXISTENTES) {
     const consulta = "?select=" + ["codigo", ...campos].join(",") + "&limit=" + PAGINA_EXISTENTES + "&offset=" + desde;
-    const respuesta = await fetch(URL_REST + "/" + tabla + consulta, {
-      headers: cabecerasPublicas(),
-      signal: AbortSignal.timeout(TIEMPO_LECTURA_MS),
-    });
-    const texto = await respuesta.text();
-    if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
-    const datos = JSON.parse(texto);
+    const datos = await pedir(URL_REST + "/" + tabla + consulta);
     const pagina = Array.isArray(datos) ? datos : [];
     existentes.push(...pagina);
     if (pagina.length < PAGINA_EXISTENTES) break;
@@ -1100,26 +1118,17 @@ async function pedirExistentes(tabla, campos) {
 async function pedirQr(tabla, codigos) {
   const lista = codigos.map((codigo) => '"' + codigo + '"').join(",");
   const consulta = "?select=codigo,qr_url&codigo=in.(" + lista + ")";
-  const respuesta = await fetch(URL_REST + "/" + tabla + consulta, {
-    headers: cabecerasPublicas(),
-    signal: AbortSignal.timeout(TIEMPO_LECTURA_MS),
-  });
-  const texto = await respuesta.text();
-  if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
-  const datos = JSON.parse(texto);
+  const datos = await pedir(URL_REST + "/" + tabla + consulta);
   return Array.isArray(datos) ? datos : [];
 }
 
 async function emitirEn(tabla, filas) {
-  const respuesta = await fetch(URL_FUNCION, {
-    method: "POST",
-    headers: { ...cabecerasPublicas(), "Content-Type": "application/json" },
-    body: JSON.stringify({ tabla, filas }),
-    signal: AbortSignal.timeout(TIEMPO_EMISION_MS),
+  const datos = await pedir(URL_FUNCION, {
+    metodo: "POST",
+    cabeceras: { "Content-Type": "application/json" },
+    cuerpo: JSON.stringify({ tabla, filas }),
+    tiempo: TIEMPO_EMISION_MS,
   });
-  const texto = await respuesta.text();
-  if (!respuesta.ok) throw new Error(mensajeDeRespuesta(respuesta.status, texto));
-  const datos = JSON.parse(texto);
   return Array.isArray(datos.resultados) ? datos.resultados : [];
 }
 
@@ -1175,15 +1184,9 @@ function alerta(texto, opciones = {}) {
   icono.setAttribute("class", "icono");
   icono.setAttribute("viewBox", "0 0 24 24");
   icono.setAttribute("aria-hidden", "true");
-  const circulo = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  circulo.setAttribute("cx", "12");
-  circulo.setAttribute("cy", "12");
-  circulo.setAttribute("r", "9");
-  const linea = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  linea.setAttribute("d", "M12 8v5");
-  const punto = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  punto.setAttribute("d", "M12 16h.01");
-  icono.append(circulo, linea, punto);
+  const uso = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  uso.setAttribute("href", "#icono-alerta");
+  icono.append(uso);
 
   const cuerpo = nodo("div", undefined, "alerta-cuerpo");
   if (opciones.titulo) cuerpo.append(nodo("p", opciones.titulo, "alerta-titulo"));
@@ -1252,28 +1255,6 @@ function marcoDeTabla(tabla) {
   return marco;
 }
 
-function tablaDeRevision(hoja) {
-  const tabla = nodo("table", undefined, "tabla tabla-revision");
-  const encabezado = nodo("tr");
-  encabezado.append(nodo("th", "Fila"));
-  for (const campo of hoja.columnas) encabezado.append(nodo("th", campo.etiqueta));
-  encabezado.append(nodo("th", "Estado"));
-  const thead = nodo("thead");
-  thead.append(encabezado);
-  tabla.append(thead);
-
-  const tbody = nodo("tbody");
-  for (const fila of hoja.filas) {
-    const tr = nodo("tr");
-    tr.append(numeroDeFila(fila));
-    for (const campo of hoja.columnas) tr.append(celdaDato(campo, fila));
-    tr.append(celdaEstado(hoja, fila, "celda-estado"));
-    tbody.append(tr);
-  }
-  tabla.append(tbody);
-  return marcoDeTabla(tabla);
-}
-
 function celdaQr(hoja, fila, actual) {
   const celda = nodo("td", undefined, "celda-qr");
   celda.dataset.etiqueta = "QR";
@@ -1318,24 +1299,26 @@ function celdaQr(hoja, fila, actual) {
   return celda;
 }
 
-function tablaDeResultado(hoja) {
-  const tabla = nodo("table", undefined, "tabla tabla-resultado");
+function tablaDeHoja(hoja, fase) {
+  const resultado = fase === "resultado";
+  const tabla = nodo("table", undefined, "tabla tabla-" + fase);
   const encabezado = nodo("tr");
   encabezado.append(nodo("th", "Fila"));
   for (const campo of hoja.columnas) encabezado.append(nodo("th", campo.etiqueta));
-  encabezado.append(nodo("th", "Resultado"), nodo("th", "QR"));
+  encabezado.append(nodo("th", resultado ? "Resultado" : "Estado"));
+  if (resultado) encabezado.append(nodo("th", "QR"));
   const thead = nodo("thead");
   thead.append(encabezado);
   tabla.append(thead);
 
   const tbody = nodo("tbody");
   for (const fila of hoja.filas) {
-    if (!estado.emision.has(claveFila(hoja, fila))) continue;
+    if (resultado && !estado.emision.has(claveFila(hoja, fila))) continue;
     const tr = nodo("tr");
     tr.append(numeroDeFila(fila));
     for (const campo of hoja.columnas) tr.append(celdaDato(campo, fila));
-    tr.append(celdaEstado(hoja, fila, "celda-resultado"));
-    tr.append(celdaQr(hoja, fila, estadoDeFila(hoja, fila)));
+    tr.append(celdaEstado(hoja, fila, resultado ? "celda-resultado" : "celda-estado"));
+    if (resultado) tr.append(celdaQr(hoja, fila, estadoDeFila(hoja, fila)));
     tbody.append(tr);
   }
   tabla.append(tbody);
@@ -1351,7 +1334,7 @@ function tarjetaDeRevision(hoja) {
   titulo.append(document.createTextNode(hoja.etiqueta + " "));
   const conteo = hoja.error
     ? "sin leer"
-    : hoja.filas.length + (hoja.filas.length === 1 ? " fila" : " filas") + (hoja.conProblemas > 0 ? " · " + hoja.conProblemas + " con problemas" : "") + (hoja.duplicadas > 0 ? " · " + hoja.duplicadas + " ya " + (hoja.duplicadas === 1 ? "cargada" : "cargadas") : "");
+    : cuantasFilas(hoja.filas.length) + (hoja.conProblemas > 0 ? " · " + cuantasConProblemas(hoja.conProblemas) : "") + (hoja.duplicadas > 0 ? " · " + cuantasYaCargadas(hoja.duplicadas) : "");
   titulo.append(nodo("span", "· " + conteo, "conteo"));
   cabecera.append(titulo);
   tarjeta.append(cabecera);
@@ -1366,7 +1349,7 @@ function tarjetaDeRevision(hoja) {
     tarjeta.append(nodo("p", "La hoja no tiene filas.", "vacio-hoja"));
     return tarjeta;
   }
-  tarjeta.append(tablaDeRevision(hoja));
+  tarjeta.append(tablaDeHoja(hoja, "revision"));
   return tarjeta;
 }
 
@@ -1378,8 +1361,8 @@ function pintarValidacion() {
   const duplicadas = todas.filter((fila) => fila.duplicado).length;
 
   const partes = [cuantasHojas(hojas.length), cuantosCertificados(todas.length)];
-  if (problemas > 0) partes.push(problemas + " con problemas");
-  if (duplicadas > 0) partes.push(duplicadas + (duplicadas === 1 ? " ya cargada" : " ya cargadas"));
+  if (problemas > 0) partes.push(cuantasConProblemas(problemas));
+  if (duplicadas > 0) partes.push(cuantasYaCargadas(duplicadas));
   $("resumen").textContent = partes.join(" · ");
 
   const faltantes = estado.libro.faltantes;
@@ -1395,7 +1378,7 @@ function pintarValidacion() {
   contenedor.textContent = "";
   for (const hoja of hojas) contenedor.append(tarjetaDeRevision(hoja));
 
-  const porEmitir = hojas.reduce((suma, hoja) => suma + filasPorEmitir(hoja).length, 0);
+  const porEmitir = contarPorEmitir(hojas);
   $("barra-resumen").textContent = porEmitir === 0 ? "Nada para emitir" : cuantosQr(porEmitir) + " para emitir";
   $("incluir-texto").textContent = duplicadas > 0 && !estado.incluirDuplicados ? "Incluir ya cargadas (" + duplicadas + ")" : "Incluir ya cargadas";
   estado.porEmitir = porEmitir;
@@ -1412,7 +1395,7 @@ function tarjetaDeResultado(hoja) {
   titulo.append(document.createTextNode(hoja.etiqueta + " "));
   const emitidas = filasEnEstado(hoja, "escrita").length;
   const errores = filasEnEstado(hoja, "error").length;
-  const conteo = [emitidas + (emitidas === 1 ? " cargada" : " cargadas"), errores > 0 ? errores + " con error" : ""].filter(Boolean).join(" · ");
+  const conteo = [cuantasCargadas(emitidas), errores > 0 ? cuantasConError(errores) : ""].filter(Boolean).join(" · ");
   titulo.append(nodo("span", "· " + conteo, "conteo"));
   cabecera.append(titulo);
 
@@ -1426,7 +1409,7 @@ function tarjetaDeResultado(hoja) {
 
   const erroresDeHoja = estado.erroresHoja.get(hoja.clave);
   if (erroresDeHoja) tarjeta.append(alerta(erroresDeHoja, { titulo: "La hoja no se escribió" }));
-  tarjeta.append(tablaDeResultado(hoja));
+  tarjeta.append(tablaDeHoja(hoja, "resultado"));
   return tarjeta;
 }
 
@@ -1459,8 +1442,8 @@ function pintarResultado() {
   }
 
   const partes = [];
-  if (emitidas > 0) partes.push(emitidas + (emitidas === 1 ? " cargada" : " cargadas"));
-  if (errores > 0) partes.push(errores + " con error");
+  if (emitidas > 0) partes.push(cuantasCargadas(emitidas));
+  if (errores > 0) partes.push(cuantasConError(errores));
   if (sinQr > 0) partes.push(vencidos > 0 ? "QR pendiente de reintento" : "QR en camino");
   else if (emitidas > 0) partes.push("QR listos");
   $("resumen-resultado").textContent = partes.join(" · ");
@@ -1685,7 +1668,7 @@ async function cargarArchivo(archivo) {
     $("incluir").checked = false;
     $("archivo-nombre").textContent = archivo.name;
     $("archivo-nombre").title = archivo.name;
-    const filas = libro.hojas.reduce((total, hoja) => total + hoja.filas.length, 0);
+    const filas = contarFilas(libro.hojas);
     $("archivo-meta").textContent = cuantasHojas(libro.hojas.length) + " · " + cuantosCertificados(filas);
     $("preparacion").hidden = true;
     $("archivo-cargado").hidden = false;
@@ -1795,7 +1778,7 @@ $("plantilla").addEventListener("click", descargarPlantilla);
 
 $("escribir").addEventListener("click", () => {
   if (estado.enCurso || !estado.libro) return;
-  const total = estado.libro.hojas.reduce((suma, hoja) => suma + filasPorEmitir(hoja).length, 0);
+  const total = contarPorEmitir(estado.libro.hojas);
   if (total === 0) return;
   const faltan = estado.libro.faltantes.map((falta) => falta.etiqueta).join(" y ");
   preguntar(
