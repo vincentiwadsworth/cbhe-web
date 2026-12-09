@@ -33,5 +33,3 @@ pnpm-debug.log*
 /credenciales/
 # Skills de agentes: solo local, no van al repo
 /.agents/skills/
-# Estado del CLI de Supabase (generado al desplegar)
-supabase/.temp/
