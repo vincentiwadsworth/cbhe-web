@@ -105,16 +105,23 @@ function armarLibros() {
     ],
   });
 
+  const vencida = armarLibro({
+    Capacitaciones: [ENCABEZADO_CAPACITACIONES, [cap("SEIS"), "Trabajo en altura", "2025-01-10", "2025-12-31"]],
+    Sellos: [ENCABEZADO_SELLOS],
+  });
+
   const rutas = {
     dosHojas: join(LIBROS, "dos-hojas.xlsx"),
     hojaInvalida: join(LIBROS, "hoja-invalida.xlsx"),
     reintento: join(LIBROS, "reintento.xlsx"),
     zip: join(LIBROS, "zip.xlsx"),
+    vencida: join(LIBROS, "vencida.xlsx"),
   };
   writeFileSync(rutas.dosHojas, dosHojas);
   writeFileSync(rutas.hojaInvalida, hojaInvalida);
   writeFileSync(rutas.reintento, reintento);
   writeFileSync(rutas.zip, zip);
+  writeFileSync(rutas.vencida, vencida);
   return rutas;
 }
 
@@ -229,7 +236,6 @@ try {
   comprobar(await pagina.getByText("Soltá la planilla .xlsx").isVisible(), "la zona de carga está a la vista");
 
   comprobar((await pagina.textContent("h1")).trim() === "Generador de QR para verificación de certificados CBHE", "el título nombra el generador de QR");
-  comprobar((await pagina.locator(".banda-texto").innerText()).trim() === "Versión de prueba: estos QR no verifican en el sitio", "la banda de prueba se lee al abrir");
   const inicio = await textoPagina();
   comprobar(inicio.toUpperCase().includes("COLUMNAS POR HOJA"), "el contrato del archivo vive dentro de la zona");
   comprobar(inicio.includes("Cursante* · Capacitación · Emisión* · Expiración") && inicio.includes("Empresa* · Tipo · Emisión* · Expiración"), "las columnas esperadas se leen en la zona");
@@ -249,12 +255,18 @@ try {
   const encabezadoDe = (nombre) => XLSX.utils.sheet_to_json(plantilla.Sheets[nombre], { header: 1 })[0].join(" · ");
   comprobar(encabezadoDe("Capacitaciones") === "Cursante · Capacitación · Emisión · Expiración", "Capacitaciones trae sus columnas");
   comprobar(encabezadoDe("Sellos") === "Empresa · Tipo · Emisión · Expiración", "Sellos trae sus columnas");
+  const filasDeLaHoja = (nombre) => XLSX.utils.sheet_to_json(plantilla.Sheets[nombre], { header: 1, blankrows: false });
+  const ejemploCap = filasDeLaHoja("Capacitaciones")[1] ?? [];
+  const ejemploSello = filasDeLaHoja("Sellos")[1] ?? [];
+  comprobar(filasDeLaHoja("Capacitaciones").length === 2 && ejemploCap[0] === "Cursante de ejemplo", "Capacitaciones trae su fila de ejemplo");
+  comprobar(filasDeLaHoja("Sellos").length === 2 && ejemploSello[0] === "Empresa de ejemplo", "Sellos trae su fila de ejemplo");
 
   await elegirLibro(rutaPlantilla);
   dato("Línea: " + (await textoLinea()));
-  comprobar((await textoLinea()) === "2 hojas · 0 filas", "la planilla vacía se cuenta en la línea");
-  comprobar(await pagina.$eval("#escribir", (nodo) => nodo.disabled), "sin filas el botón sigue deshabilitado");
-  comprobar((await textoTabla())[0].includes("Las hojas no tienen filas."), "la tabla vacía lo dice");
+  comprobar((await textoLinea()) === "2 hojas · 2 filas · 2 de ejemplo", "la plantilla trae una fila de ejemplo por hoja");
+  comprobar(await pagina.$eval("#escribir", (nodo) => nodo.disabled), "sin filas para emitir el botón sigue deshabilitado");
+  const filasPlantilla = filasDeDatos(await textoTabla());
+  comprobar(filasPlantilla.length === 2 && filasPlantilla.every((fila) => fila.includes("Ejemplo")), "la tabla marca las dos filas de ejemplo");
   await captura("a-plantilla");
 
   paso("B · Dos hojas, fila inválida y fila ya cargada en la misma tabla");
@@ -294,8 +306,70 @@ try {
     comprobar(ancho > 0, "el QR de " + codigo + " se ve en su fila");
   }
   comprobar((await textoLinea()).includes("2 emitidas") && (await textoLinea()).includes("2 QR listos"), "la línea informa dos emitidas y sus QR");
-  comprobar((await pagina.locator(".banda-texto").innerText()).trim() === "Versión de prueba: estos QR no verifican en el sitio", "la banda de prueba sigue visible en el resultado");
   await captura("c-emision");
+
+  paso("C · La fila emitida abre la web de verificación con sus datos");
+  const filaCapacitacion = emitidasC.find((fila) => fila.includes("CBHE-C-"));
+  const codigoCapacitacion = (filaCapacitacion.match(/CBHE-C-[A-Za-z0-9]+/) ?? [])[0];
+  const enlacesReplica = pagina.locator(".qr-enlace");
+  comprobar((await enlacesReplica.count()) === 2, "cada fila emitida ofrece el enlace a la verificación");
+  comprobar((await enlacesReplica.first().innerText()).trim() === "Ver la verificación", "el enlace se lee en la fila");
+  await enlacesReplica.first().click();
+  await pagina.waitForSelector("#replica:not([hidden])", { timeout: 15000 });
+  const replica = pagina.frameLocator("#replica-marco");
+  await replica.locator("#cert-found").waitFor({ state: "visible", timeout: 15000 });
+  const lee = async (selector) => (await replica.locator(selector).innerText()).trim();
+  comprobar((await lee("#cert-estado-title")) === "Certificado Verificado", "la réplica muestra el certificado verificado");
+  comprobar((await lee("#cert-estado-desc")) === "Este certificado está vigente.", "la réplica usa el texto del sitio");
+  comprobar((await lee("#cert-chip")).toUpperCase() === "DEMOSTRACIÓN", "la réplica marca la credencial como demostración");
+  comprobar((await lee("#cert-codigo")) === codigoCapacitacion, "la réplica muestra el código emitido");
+  comprobar((await lee("#cert-label-primary")).toUpperCase() === "CURSANTE", "la réplica rotula el cursante");
+  comprobar((await lee("#cert-label-secondary")).toUpperCase() === "CAPACITACIÓN", "la réplica rotula la capacitación");
+  comprobar((await lee("#cert-primary")).toUpperCase().includes("CARGADOR PRUEBA"), "la réplica trae el nombre de la planilla");
+  comprobar((await lee("#cert-emision")).length > 0, "la réplica trae la fecha de emisión");
+  comprobar((await lee("#cert-secondary")).length > 0, "la réplica trae la capacitación");
+  const familia = await replica.locator("body").evaluate((nodo) => getComputedStyle(nodo).fontFamily);
+  comprobar(familia.includes("Inter"), "la réplica conserva la tipografía del sitio");
+  comprobar(await replica.locator("body").evaluate(() => document.fonts.check("600 16px Inter")), "la tipografía del sitio viaja dentro del archivo");
+  comprobar(await replica.locator(".logo-claro").first().isVisible(), "la réplica muestra el encabezado del sitio");
+  await esperar(250);
+  await pagina.screenshot({ path: join(CAPTURAS, "c-replica.png") });
+  dato("Captura: herramientas/prueba/capturas/c-replica.png");
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await esperar(300);
+  const angosta = await replica.locator("#cert-estado-title").evaluate((nodo) => ({
+    texto: nodo.innerText.trim(),
+    recortado: nodo.scrollWidth > nodo.clientWidth + 1,
+  }));
+  comprobar(angosta.texto === "Certificado Verificado" && !angosta.recortado, "en ventana angosta el estado no se recorta");
+  await pagina.screenshot({ path: join(CAPTURAS, "c-replica-angosta.png") });
+  dato("Captura: herramientas/prueba/capturas/c-replica-angosta.png");
+  await pagina.setViewportSize({ width: 1280, height: 900 });
+  await pagina.keyboard.press("Escape");
+  comprobar(await pagina.$eval("#replica", (nodo) => nodo.hidden), "Escape vuelve a la herramienta");
+
+  await pagina.locator("#tabla-marco .qr-boton").first().click();
+  await pagina.waitForSelector("#replica:not([hidden])", { timeout: 15000 });
+  await replica.locator("#cert-found").waitFor({ state: "visible", timeout: 15000 });
+  comprobar((await lee("#cert-codigo")) === codigoCapacitacion, "la miniatura del QR abre la misma página");
+  await pagina.getByRole("button", { name: "Volver a la herramienta" }).click();
+  comprobar(await pagina.$eval("#replica", (nodo) => nodo.hidden), "volver cierra la página");
+
+  paso("C · Una fila vencida muestra el certificado vencido");
+  await elegirLibro(rutas.vencida);
+  comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 1 QR", "la planilla vencida ofrece su única fila");
+  await emitir();
+  await esperarQr(1);
+  await pagina.locator(".qr-enlace").first().click();
+  await pagina.waitForSelector("#replica:not([hidden])", { timeout: 15000 });
+  await replica.locator("#cert-found").waitFor({ state: "visible", timeout: 15000 });
+  comprobar((await lee("#cert-estado-title")) === "Certificado Vencido", "la réplica informa el certificado vencido");
+  comprobar((await lee("#cert-estado-desc")) === "Este certificado expiró.", "la réplica explica el vencimiento");
+  comprobar((await lee("#cert-expiracion-value")).length > 0, "la réplica muestra la fecha de expiración");
+  await esperar(250);
+  await pagina.screenshot({ path: join(CAPTURAS, "c-replica-vencida.png") });
+  dato("Captura: herramientas/prueba/capturas/c-replica-vencida.png");
+  await pagina.keyboard.press("Escape");
 
   paso("D · Una fila inválida informa el motivo y las demás se emiten");
   await elegirLibro(rutas.hojaInvalida);
@@ -408,7 +482,6 @@ try {
   comprobar(Boolean(invalido), "el nombre con caracteres inválidos se descarga");
   comprobar(!/[\\/:*?"<>|]/.test(invalido), "el nombre no conserva caracteres inválidos de Windows");
   comprobar(invalido.includes("Empresa") && invalido.includes("Especial"), "el nombre conserva la empresa y el tipo");
-  comprobar((await pagina.locator(".banda-texto").innerText()).trim() === "Versión de prueba: estos QR no verifican en el sitio", "la banda de prueba sigue visible con el ZIP");
 
   paso("G · Limpieza de las filas de prueba");
   const borradas = await limpiarCopias();
@@ -425,7 +498,7 @@ try {
   for (const linea of [
     "a) apertura desde file:// con la zona de carga y el botón deshabilitado · a-inicio.png · a-plantilla.png",
     "b) revisión de dos hojas con una fila ya cargada · b-revision.png",
-    "c) emisión con código y QR en la misma tabla · c-emision.png",
+    "c) emisión con código y QR, y la web de verificación con los datos de la fila · c-emision.png · c-replica.png · c-replica-angosta.png · c-replica-vencida.png",
     "d) fila inválida con su causa y el resto emitido · d-invalida.png · d-resultado.png",
     "e) hoja fallida y reintento solo de lo pendiente · e-fallida.png · e-reintento.png",
     "f) ZIP con un PNG por fila, nombres por persona o empresa, curso largo recortado y colisiones · f-resultado-zip.png",
