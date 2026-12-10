@@ -15,3 +15,11 @@ Sitio institucional de la Cámara Boliviana de Hidrocarburos y Energía. Este gl
 **Director Alterno**: el cargo que reemplaza al Director Titular de la misma empresa en un grupo industrial.
 
 **Afiliada**: una empresa asociada a la CBHE, tenga o no un cargo en el Directorio. _Evitar_: socio, miembro.
+
+### Certificados
+
+**Demostración**: la credencial que el cargador emite en las tablas copia para que el prospecto vea el circuito completo sin tocar los certificados reales. _Evitar_: demo, prueba, sandbox.
+
+**Réplica de la verificación**: la web de verificación mostrada dentro del cargador con los datos de una **Demostración**. _Evitar_: simulación, mock, preview.
+
+**Fila de ejemplo**: la fila de la plantilla que muestra qué lleva cada hoja. La herramienta no la emite. _Evitar_: fila demo, fila de prueba.
