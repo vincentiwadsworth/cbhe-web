@@ -103,6 +103,10 @@
 - **Generar**: acción automática del sistema. El código lo genera la base y la imagen del QR la genera `generate-qr` vía trigger `pg_net` → Storage bucket → `UPDATE qr_url`.
 - **Verificar**: acción del público. Escanea QR → landing `/certificados/?c=CODIGO` consulta la DB vía `anon SELECT` y muestra los datos. Solo lectura.
 
+## Voz
+
+La interfaz usa español neutro, con imperativo en tú (`Arrastra`, `Elige`). Nunca voseo.
+
 ## Design System
 
 - 50 tokens MD3 en `src/styles/global.css` (nombres como `primary-container`, `on-surface-variant`).

@@ -174,6 +174,19 @@ const semilla = await admin.insertar(tablas.capacitacion, {
 });
 dato("Insertada " + semilla.codigo + " · Cargador Prueba " + SUFIJO + " Uno");
 
+async function esperarQrDe(tabla, codigo) {
+  for (let intento = 0; intento < 30; intento++) {
+    const filas = await admin.listar(tabla, "codigo,qr_url");
+    const encontrada = filas.find((fila) => fila.codigo === codigo);
+    if (encontrada?.qr_url) return encontrada;
+    await esperar(1000);
+  }
+  throw new Error("El QR de " + codigo + " no se generó.");
+}
+
+const semillaConQr = await esperarQrDe(tablas.capacitacion, semilla.codigo);
+dato("QR de la fila ya emitida: " + semillaConQr.qr_url);
+
 const { chromium } = await cargarPlaywright();
 const navegador = await chromium.launch({ headless: true });
 const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 } });
@@ -201,7 +214,9 @@ async function elegirLibro(ruta) {
     (archivo) => {
       const libro = document.getElementById("libro");
       const mensaje = document.getElementById("mensaje");
-      const cargado = libro && !libro.hidden && document.getElementById("archivo-nombre").textContent === archivo;
+      const zona = document.getElementById("zona");
+      const leyendo = zona && zona.classList.contains("leyendo");
+      const cargado = libro && !libro.hidden && !leyendo && document.getElementById("archivo-nombre").textContent === archivo;
       return cargado || (mensaje && !mensaje.hidden);
     },
     nombre,
@@ -252,12 +267,14 @@ try {
   await pagina.waitForFunction(() => document.getElementById("mensaje").hidden || !document.getElementById("reintentar-conexion").hidden, null, { timeout: 30000 });
   dato("Origen: " + (await pagina.evaluate(() => location.protocol + "//" + location.host)));
   comprobar(!(await pagina.getByRole("alert").isVisible()), "la pantalla abre sin mensaje de error");
-  comprobar(await pagina.getByText("Soltá la planilla .xlsx").isVisible(), "la zona de carga está a la vista");
+  comprobar(await pagina.getByText("Arrastra la planilla .xlsx").isVisible(), "la zona de carga está a la vista");
 
   comprobar((await pagina.textContent("h1")).trim() === "Generador de QR para verificación de certificados CBHE", "el título nombra el generador de QR");
   const inicio = await textoPagina();
-  comprobar(inicio.toUpperCase().includes("COLUMNAS POR HOJA"), "el contrato del archivo vive dentro de la zona");
-  comprobar(inicio.includes("Cursante* · Capacitación · Emisión* · Expiración") && inicio.includes("Empresa* · Tipo · Emisión* · Expiración"), "las columnas esperadas se leen en la zona");
+  const pasosDeLaPlanilla = ["Descarga la plantilla.", "Llena una fila por certificado.", "Guarda el archivo y cierra Excel.", "Vuelve a esta pantalla y carga el archivo aquí."];
+  comprobar(pasosDeLaPlanilla.every((texto) => inicio.includes(texto)), "los cuatro pasos de la plantilla se leen en la pantalla");
+  comprobar(/planilla para generar los QR/i.test(inicio), "el bloque dice para qué sirve la plantilla");
+  comprobar(!/Soltá|Elegí|Columnas por hoja/i.test(inicio), "la pantalla no usa voseo ni el rótulo viejo");
   comprobar(await pagina.getByRole("button", { name: "Descargar plantilla" }).isVisible(), "la plantilla se descarga desde la zona");
   const botonInicial = await pagina.$eval("#escribir", (nodo) => ({ texto: nodo.textContent.trim(), deshabilitado: nodo.disabled }));
   comprobar(botonInicial.deshabilitado && botonInicial.texto === "Emitir QR", "el botón primario está deshabilitado hasta que la planilla sea válida");
@@ -279,6 +296,11 @@ try {
   const ejemploSello = filasDeLaHoja("Sellos")[1] ?? [];
   comprobar(filasDeLaHoja("Capacitaciones").length === 2 && ejemploCap[0] === "Cursante de ejemplo", "Capacitaciones trae su fila de ejemplo");
   comprobar(filasDeLaHoja("Sellos").length === 2 && ejemploSello[0] === "Empresa de ejemplo", "Sellos trae su fila de ejemplo");
+  const partesPlantilla = leerZip(readFileSync(rutaPlantilla));
+  const xmlDe = (nombre) => partesPlantilla.find((parte) => parte.nombre === nombre)?.datos.toString("utf8") ?? "";
+  comprobar(/showGridLines="0"/.test(xmlDe("xl/worksheets/sheet1.xml")) && /showGridLines="0"/.test(xmlDe("xl/worksheets/sheet2.xml")), "la plantilla viaja sin líneas de grilla");
+  comprobar(/<b\/>/.test(xmlDe("xl/styles.xml")), "la plantilla lleva la fuente en negrita");
+  comprobar(/<c r="A1" s="1"/.test(xmlDe("xl/worksheets/sheet1.xml")), "la fila de encabezados usa esa negrita");
 
   await elegirLibro(rutaPlantilla);
   dato("Línea: " + (await textoLinea()));
@@ -293,12 +315,11 @@ try {
   const lineaB = await textoLinea();
   dato("Línea: " + lineaB);
   comprobar(lineaB.includes("2 hojas") && lineaB.includes("3 filas"), "la línea cuenta dos hojas y tres filas");
-  comprobar(lineaB.includes("1 ya cargada"), "la fila sembrada figura como ya cargada");
   const filasB = await textoTabla();
   comprobar(filasB.filter((fila) => ROTULOS.includes(fila)).join(",") === "Capacitaciones,Sellos", "cada hoja agrupa sus filas con su rótulo visible");
   const datosB = filasDeDatos(filasB);
   comprobar(datosB.length === 3, "la tabla lista las tres filas de datos");
-  comprobar(datosB.some((fila) => fila.includes("Ya cargada") && fila.includes(semilla.codigo)), "la fila ya cargada muestra su código");
+  comprobar(datosB.some((fila) => fila.includes(semilla.codigo)), "la fila ya emitida muestra su código");
   comprobar(datosB.filter((fila) => fila.includes("Lista")).length === 2, "las otras dos quedan listas para emitir");
   comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 2 QR", "el botón ofrece los dos QR pendientes");
   await captura("b-revision");
@@ -310,7 +331,9 @@ try {
   const emitidasC = filasC.filter((fila) => fila.includes("Emitida"));
   const codigosC = codigosDe(emitidasC);
   comprobar(emitidasC.length === 2 && codigosC.length === 2, "se emitieron dos filas");
-  comprobar(filasC.some((fila) => fila.includes("Ya cargada") && fila.includes(semilla.codigo)), "la fila ya cargada sigue marcada y no se reescribió");
+  comprobar(filasC.some((fila) => fila.includes(semilla.codigo)), "la fila ya emitida conserva su código");
+  const anchoSemilla = await pagina.$eval("#tabla-marco img[src='" + semillaConQr.qr_url + "']", (nodo) => nodo.naturalWidth).catch(() => 0);
+  comprobar(anchoSemilla > 0, "la fila ya emitida muestra su QR sin reemitir");
   for (const fila of emitidasC) {
     const codigo = (fila.match(/CBHE-[CS]-[A-Za-z0-9]+/) ?? [])[0];
     comprobar(Boolean(codigo) && fila.split(codigo).length - 1 === 1, "la fila emitida de " + codigo + " muestra su código una sola vez");
@@ -327,82 +350,96 @@ try {
   comprobar((await textoLinea()).includes("2 emitidas") && (await textoLinea()).includes("2 QR listos"), "la línea informa dos emitidas y sus QR");
   await captura("c-emision");
 
-  paso("C · La fila emitida abre la web de verificación con sus datos");
+  paso("C · La fila emitida abre la web de verificación en otra pestaña");
   const filaCapacitacion = emitidasC.find((fila) => fila.includes("CBHE-C-"));
   const codigoCapacitacion = (filaCapacitacion.match(/CBHE-C-[A-Za-z0-9]+/) ?? [])[0];
   const enlacesReplica = pagina.locator(".qr-enlace");
-  comprobar((await enlacesReplica.count()) === 2, "cada fila emitida ofrece el enlace a la verificación");
+  const codigoSello = codigosC.find((codigo) => codigo.startsWith("CBHE-S-"));
+  comprobar((await enlacesReplica.count()) === 3, "las tres filas ofrecen el enlace a la verificación");
   comprobar((await enlacesReplica.first().innerText()).trim() === "Ver la web de verificación", "el enlace se lee en la fila");
-  await enlacesReplica.first().click();
-  await pagina.waitForSelector("#replica:not([hidden])", { timeout: 15000 });
-  const replica = pagina.frameLocator("#replica-marco");
-  await replica.locator("#cert-found").waitFor({ state: "visible", timeout: 15000 });
-  const lee = async (selector) => (await replica.locator(selector).innerText()).trim();
-  comprobar((await lee("#cert-estado-title")) === "Certificado Verificado", "la réplica muestra el certificado verificado");
-  comprobar((await lee("#cert-estado-desc")) === "Este certificado está vigente.", "la réplica usa el texto del sitio");
-  comprobar((await lee("#cert-chip")).toUpperCase() === "DEMOSTRACIÓN", "la réplica marca la credencial como demostración");
-  comprobar((await lee("#cert-codigo")) === codigoCapacitacion, "la réplica muestra el código emitido");
-  comprobar((await lee("#cert-label-primary")).toUpperCase() === "CURSANTE", "la réplica rotula el cursante");
-  comprobar((await lee("#cert-label-secondary")).toUpperCase() === "CAPACITACIÓN", "la réplica rotula la capacitación");
-  comprobar((await lee("#cert-primary")).toUpperCase().includes("CARGADOR PRUEBA"), "la réplica trae el nombre de la planilla");
-  comprobar((await lee("#cert-emision")) === "15 de abril de 2026", "la réplica trae la fecha de emisión de la fila");
-  comprobar((await lee("#cert-secondary")) === "Primeros auxilios", "la réplica trae la capacitación de la fila");
-  const familia = await replica.locator("body").evaluate((nodo) => getComputedStyle(nodo).fontFamily);
+
+  const abrirVerificacion = async (enlace) => {
+    const [pestana] = await Promise.all([
+      pagina.waitForEvent("popup", { timeout: 20000 }),
+      enlace.click(),
+    ]);
+    await pestana.waitForSelector("#cert-found", { state: "visible", timeout: 20000 });
+    return pestana;
+  };
+  const enlaceDe = (codigo) => pagina.locator("tr", { hasText: codigo }).locator(".qr-enlace").first();
+  const lee = async (pestana, selector) => (await pestana.locator(selector).innerText()).trim();
+
+  const pestana = await abrirVerificacion(enlaceDe(codigoCapacitacion));
+  comprobar((await lee(pestana, "#cert-estado-title")) === "Certificado Verificado", "la réplica muestra el certificado verificado");
+  comprobar((await lee(pestana, "#cert-estado-desc")) === "Este certificado está vigente.", "la réplica usa el texto del sitio");
+  comprobar((await lee(pestana, "#cert-chip")).toUpperCase() === "DEMOSTRACIÓN", "la réplica marca la credencial como demostración");
+  comprobar((await lee(pestana, "#cert-codigo")) === codigoCapacitacion, "la réplica muestra el código emitido");
+  comprobar((await lee(pestana, "#cert-label-primary")).toUpperCase() === "CURSANTE", "la réplica rotula el cursante");
+  comprobar((await lee(pestana, "#cert-label-secondary")).toUpperCase() === "CAPACITACIÓN", "la réplica rotula la capacitación");
+  comprobar((await lee(pestana, "#cert-primary")).toUpperCase().includes("CARGADOR PRUEBA"), "la réplica trae el nombre de la planilla");
+  comprobar((await lee(pestana, "#cert-emision")) === "15 de abril de 2026", "la réplica trae la fecha de emisión de la fila");
+  comprobar((await lee(pestana, "#cert-secondary")) === "Primeros auxilios", "la réplica trae la capacitación de la fila");
+  const familia = await pestana.locator("body").evaluate((nodo) => getComputedStyle(nodo).fontFamily);
   comprobar(familia.includes("Inter"), "la réplica conserva la tipografía del sitio");
-  const caras = await replica.locator("body").evaluate(() => [...document.fonts].filter((cara) => cara.family === "Inter" && cara.status === "loaded").length);
+  const caras = await pestana.locator("body").evaluate(() => [...document.fonts].filter((cara) => cara.family === "Inter" && cara.status === "loaded").length);
   comprobar(caras >= 4, "la tipografía del sitio viaja cargada dentro del archivo (" + caras + " caras)");
-  comprobar(((await replica.locator("#cert-qr-img").getAttribute("src")) ?? "").startsWith("data:image/png"), "la réplica lleva el QR embebido, sin pedirlo por red");
-  comprobar(await replica.getByRole("img", { name: /Cámara Boliviana/ }).first().isVisible(), "la réplica muestra el encabezado del sitio");
+  comprobar(((await pestana.locator("#cert-qr-img").getAttribute("src")) ?? "").startsWith("data:image/png"), "la réplica lleva el QR embebido, sin pedirlo por red");
+  comprobar(await pestana.getByRole("img", { name: /Cámara Boliviana/ }).first().isVisible(), "la réplica muestra el encabezado del sitio");
   await esperar(250);
-  await pagina.screenshot({ path: join(CAPTURAS, "c-replica.png") });
+  await pestana.screenshot({ path: join(CAPTURAS, "c-replica.png") });
   dato("Captura: herramientas/prueba/capturas/c-replica.png");
-  await pagina.setViewportSize({ width: 390, height: 844 });
+  await pestana.setViewportSize({ width: 390, height: 844 });
   await esperar(300);
-  const angosta = await replica.locator("#cert-estado-title").evaluate((nodo) => ({
+  const angosta = await pestana.locator("#cert-estado-title").evaluate((nodo) => ({
     texto: nodo.innerText.trim(),
     recortado: nodo.scrollWidth > nodo.clientWidth + 1,
   }));
   comprobar(angosta.texto === "Certificado Verificado" && !angosta.recortado, "en ventana angosta el estado no se recorta");
-  await pagina.screenshot({ path: join(CAPTURAS, "c-replica-angosta.png") });
+  await pestana.screenshot({ path: join(CAPTURAS, "c-replica-angosta.png") });
   dato("Captura: herramientas/prueba/capturas/c-replica-angosta.png");
-  await pagina.keyboard.press("Escape");
-  comprobar(await pagina.$eval("#replica", (nodo) => nodo.hidden), "Escape vuelve a la herramienta");
+  await pestana.close();
+  comprobar(await pagina.locator("#tabla-marco").isVisible(), "el generador sigue abierto al cerrar la pestaña");
+
+  await pagina.setViewportSize({ width: 390, height: 844 });
   await esperar(300);
   await pagina.screenshot({ path: join(CAPTURAS, "c-tabla-angosta.png") });
   dato("Captura: herramientas/prueba/capturas/c-tabla-angosta.png");
   await pagina.setViewportSize({ width: 1280, height: 900 });
 
-  await pagina.locator("#tabla-marco .qr-boton").first().click();
-  await pagina.waitForSelector("#replica:not([hidden])", { timeout: 15000 });
-  await replica.locator("#cert-found").waitFor({ state: "visible", timeout: 15000 });
-  comprobar((await lee("#cert-codigo")) === codigoCapacitacion, "la miniatura del QR abre la misma página");
-  await pagina.getByRole("button", { name: "Volver a la herramienta" }).click();
-  comprobar(await pagina.$eval("#replica", (nodo) => nodo.hidden), "volver cierra la página");
+  const pestanaQr = await abrirVerificacion(pagina.locator("tr", { hasText: codigoCapacitacion }).locator(".qr-boton").first());
+  comprobar((await lee(pestanaQr, "#cert-codigo")) === codigoCapacitacion, "la miniatura del QR abre la misma página");
+  await pestanaQr.close();
 
-  await pagina.locator(".qr-enlace").nth(1).click();
-  await pagina.waitForSelector("#replica:not([hidden])", { timeout: 15000 });
-  await replica.locator("#cert-found").waitFor({ state: "visible", timeout: 15000 });
-  comprobar((await lee("#cert-label-primary")).toUpperCase() === "EMPRESA", "la réplica del sello rotula la empresa");
-  comprobar((await lee("#cert-label-secondary")).toUpperCase() === "TIPO DE CERTIFICADO", "la réplica del sello rotula el tipo");
-  comprobar((await lee("#cert-primary")).toUpperCase().includes("EMPRESA PRUEBA"), "la réplica del sello trae la empresa de la planilla");
-  await pagina.keyboard.press("Escape");
+  const pestanaSello = await abrirVerificacion(enlaceDe(codigoSello));
+  comprobar((await lee(pestanaSello, "#cert-label-primary")).toUpperCase() === "EMPRESA", "la réplica del sello rotula la empresa");
+  comprobar((await lee(pestanaSello, "#cert-label-secondary")).toUpperCase() === "TIPO DE CERTIFICADO", "la réplica del sello rotula el tipo");
+  comprobar((await lee(pestanaSello, "#cert-primary")).toUpperCase().includes("EMPRESA PRUEBA"), "la réplica del sello trae la empresa de la planilla");
+  await pestanaSello.close();
+
+  paso("C · Volver a cargar la misma planilla muestra los QR ya emitidos");
+  await elegirLibro(rutas.dosHojas);
+  const repetidas = filasDeDatos(await textoTabla());
+  dato("Línea: " + (await textoLinea()));
+  comprobar(codigosDe(repetidas).length === 3, "las tres filas muestran su código");
+  comprobar(!/Ya cargada/i.test(repetidas.join(" ")), "no aparece el chip que explicaba la duplicada");
+  comprobar(await pagina.$eval("#escribir", (nodo) => nodo.disabled), "no se reemite nada");
+  comprobar(await pagina.locator("#zip").isVisible(), "el ZIP queda disponible con los QR existentes");
+  comprobar((await pagina.locator(".qr-enlace").count()) === 3, "las tres filas abren la verificación");
+  await captura("c-repetidas");
 
   paso("C · Una fila vencida muestra el certificado vencido");
   await elegirLibro(rutas.vencida);
   comprobar((await pagina.$eval("#escribir", (nodo) => nodo.textContent.trim())) === "Emitir 1 QR", "la planilla vencida ofrece su única fila");
   await emitir();
   await esperarQr(1);
-  await pagina.locator(".qr-enlace").first().click();
-  await pagina.waitForSelector("#replica:not([hidden])", { timeout: 15000 });
-  await replica.locator("#cert-found").waitFor({ state: "visible", timeout: 15000 });
-  comprobar((await lee("#cert-estado-title")) === "Certificado Vencido", "la réplica informa el certificado vencido");
-  comprobar((await lee("#cert-estado-desc")) === "Este certificado expiró.", "la réplica explica el vencimiento");
-  comprobar((await lee("#cert-expiracion-value")).length > 0, "la réplica muestra la fecha de expiración");
+  const pestanaVencida = await abrirVerificacion(pagina.locator(".qr-enlace").first());
+  comprobar((await lee(pestanaVencida, "#cert-estado-title")) === "Certificado Vencido", "la réplica informa el certificado vencido");
+  comprobar((await lee(pestanaVencida, "#cert-estado-desc")) === "Este certificado expiró.", "la réplica explica el vencimiento");
+  comprobar((await lee(pestanaVencida, "#cert-expiracion-value")).length > 0, "la réplica muestra la fecha de expiración");
   await esperar(250);
-  await pagina.screenshot({ path: join(CAPTURAS, "c-replica-vencida.png") });
+  await pestanaVencida.screenshot({ path: join(CAPTURAS, "c-replica-vencida.png") });
   dato("Captura: herramientas/prueba/capturas/c-replica-vencida.png");
-  await pagina.keyboard.press("Escape");
-  comprobar(await pagina.$eval("#replica", (nodo) => nodo.hidden), "Escape cierra también el caso vencido");
+  await pestanaVencida.close();
 
   paso("C · La fila de ejemplo convive con una fila real y no se emite");
   await elegirLibro(rutas.conEjemplo);
@@ -544,11 +581,11 @@ try {
   for (const linea of [
     "a) apertura desde file:// con la zona de carga y el botón deshabilitado · a-inicio.png · a-plantilla.png",
     "b) revisión de dos hojas con una fila ya cargada · b-revision.png",
-    "c) emisión con código y QR, y la web de verificación con los datos de la fila · c-emision.png · c-replica.png · c-replica-angosta.png · c-tabla-angosta.png · c-replica-vencida.png",
+    "c) emisión con código y QR, la web de verificación en otra pestaña, la misma planilla recargada con sus QR y la fila vencida · c-emision.png · c-replica.png · c-replica-angosta.png · c-tabla-angosta.png · c-repetidas.png · c-replica-vencida.png",
     "d) fila inválida con su causa y el resto emitido · d-invalida.png · d-resultado.png",
     "e) hoja fallida y reintento solo de lo pendiente · e-fallida.png · e-reintento.png",
     "f) ZIP con un PNG por fila, nombres por persona o empresa, curso largo recortado y colisiones · f-resultado-zip.png",
-    "g) copias vacías · " + tablas.capacitacion + " " + quedan.capacitacion + " · " + tablas.sello + " " + quedan.sello,
+    "g) sin filas de la prueba en las copias · " + tablas.capacitacion + " " + quedan.capacitacion + " · " + tablas.sello + " " + quedan.sello,
   ]) {
     console.log("   " + linea);
   }
