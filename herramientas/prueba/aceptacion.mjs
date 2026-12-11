@@ -308,6 +308,7 @@ try {
   comprobar(await pagina.$eval("#escribir", (nodo) => nodo.disabled), "sin filas para emitir el botón sigue deshabilitado");
   const filasPlantilla = filasDeDatos(await textoTabla());
   comprobar(filasPlantilla.length === 2 && filasPlantilla.every((fila) => fila.includes("Ejemplo")), "la tabla marca las dos filas de ejemplo");
+  comprobar(await pagina.$eval("#nota-demo", (nodo) => nodo.hidden), "sin QR no aparece la nota de demostración");
   await captura("a-plantilla");
 
   paso("B · Dos hojas, fila inválida y fila ya cargada en la misma tabla");
@@ -348,6 +349,7 @@ try {
     comprobar(ancho > 0, "el QR de " + codigo + " se ve en su fila");
   }
   comprobar((await textoLinea()).includes("2 emitidas") && (await textoLinea()).includes("2 QR listos"), "la línea informa dos emitidas y sus QR");
+  comprobar((await pagina.$eval("#nota-demo", (nodo) => (nodo.hidden ? "" : nodo.textContent.trim()))) === "Las páginas de verificación son demostraciones de cómo se verá la verificación real en la web de la CBHE.", "la nota explica que las verificaciones son demostraciones");
   await captura("c-emision");
 
   paso("C · La fila emitida abre la web de verificación en otra pestaña");

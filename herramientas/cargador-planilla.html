@@ -88,6 +88,7 @@ button, input { font: inherit; }
 .separador { color: var(--borde-control); }
 
 .tabla-marco { overflow-x: auto; }
+.nota { margin: 0.75rem 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--tenue); }
 .tabla { width: 100%; min-width: 58rem; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 0.8125rem; }
 .tabla th { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--borde); background: var(--superficie); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; color: var(--tenue); white-space: nowrap; }
 .tabla td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--borde-tenue); vertical-align: top; }
@@ -211,6 +212,7 @@ button, input { font: inherit; }
             <p class="linea" id="linea" tabindex="-1" aria-live="polite"></p>
             <div class="progreso" id="progreso" hidden><span class="progreso-barra"><span id="progreso-valor"></span></span></div>
             <div class="tabla-marco" id="tabla-marco" aria-busy="false"></div>
+            <p class="nota" id="nota-demo" hidden>Las páginas de verificación son demostraciones de cómo se verá la verificación real en la web de la CBHE.</p>
           </div>
 
           <div id="mensaje" class="alerta" role="alert" hidden>
@@ -856,16 +858,19 @@ function celdaQr(hoja, fila, actual) {
   return celda;
 }
 
-function tabla() {
-  const resultado = estado.fase === "resultado";
-  const hojas = estado.libro.hojas;
-  const conQr = hojas.some((hoja) =>
+function muestraColumnaQr(hojas) {
+  return hojas.some((hoja) =>
     hoja.filas.some((fila) => {
       const actual = estadoDeFila(hoja, fila);
       return (actual.tipo === "escrita" || actual.tipo === "duplicada") && Boolean(actual.qr_url);
     }),
   );
-  const muestraQr = resultado || conQr;
+}
+
+function tabla() {
+  const resultado = estado.fase === "resultado";
+  const hojas = estado.libro.hojas;
+  const muestraQr = resultado || muestraColumnaQr(hojas);
   const columnas = muestraQr ? 7 : 6;
   const marco = nodo("div", undefined, "tabla-marco");
   const tabla = nodo("table", undefined, "tabla");
@@ -1029,6 +1034,7 @@ function pintar() {
     $("archivo-meta").textContent = cuantasHojas(libro.hojas.length) + " · " + cuantasFilas(contarFilas(libro.hojas));
     pintarLinea();
     pintarTabla();
+    $("nota-demo").hidden = !muestraColumnaQr(libro.hojas);
     const enMarcha = estado.enCurso && estado.progreso.hechas < estado.progreso.total && estado.progreso.total > 0;
     $("progreso").hidden = !enMarcha;
     if (enMarcha) $("progreso-valor").style.width = Math.round((estado.progreso.hechas / estado.progreso.total) * 100) + "%";

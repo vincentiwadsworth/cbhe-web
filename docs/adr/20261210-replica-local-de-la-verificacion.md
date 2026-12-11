@@ -26,7 +26,7 @@ La herramienta se entrega por correo y se usa sin nadie que explique nada. Abre 
 - La demostración no escribe en las tablas reales y el prospecto puede repetirla sin consumir códigos.
 - La fila de ejemplo se reconoce por el cursante o la empresa y por el detalle, sin la fecha. Cambiar la fecha no la desactiva; cambiar el nombre la convierte en una fila real.
 - La réplica muestra qué ve quien verifica, no prueba que el QR resuelva. Eso sigue dependiendo de la base y de la red.
-- La herramienta no avisa que el QR codifica la URL pública. La marca `Demostración` cumple esa función: un QR de demostración verificado fuera de la herramienta cae en la página publicada, que no tiene ese código.
+- La tabla avisa que las páginas de verificación son demostraciones. El QR sigue codificando la URL pública: un escaneo fuera de la herramienta cae en la página publicada, que no tiene ese código.
 
 ## Alternativas descartadas
 
