@@ -63,16 +63,16 @@ button, input { font: inherit; }
 .cabecera { padding-bottom: 1.25rem; border-bottom: 1px solid var(--borde); margin-bottom: 1.5rem; }
 .tarjeta { padding: 1.5rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
 
-.zona { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 2rem; background: var(--superficie); border: 1.5px dashed var(--zona-borde); border-radius: 10px; transition: border-color 0.15s, background-color 0.15s; }
+.zona { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem; align-items: center; padding: 2rem; background: var(--superficie); border: 1.5px dashed var(--zona-borde); border-radius: 10px; transition: border-color 0.15s, background-color 0.15s; }
 .zona.arrastrando { border-color: var(--marca); border-style: solid; background: var(--marca-suave); }
 .zona.leyendo { border-color: var(--marca); border-style: solid; }
-.zona-principal { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.zona-principal { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding-left: 2rem; border-left: 1px solid var(--borde); }
 .zona-icono { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 0.25rem; border-radius: 50%; background: var(--marca-suave); color: var(--marca); }
 .zona-icono .icono { width: 22px; height: 22px; }
 .zona-titulo { font-size: 1.0625rem; font-weight: 600; }
 .zona-ayuda { font-size: 0.8125rem; color: var(--tenue); }
 
-.planilla { display: grid; gap: 0.75rem; justify-items: start; margin-bottom: 1.25rem; padding: 1.5rem; background: var(--marca-tenue); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
+.planilla { display: grid; gap: 0.75rem; justify-items: start; }
 .planilla-titulo { margin: 0; font-size: 1.0625rem; font-weight: 600; }
 .planilla-pasos { margin: 0; padding-left: 1.25rem; font-size: 0.875rem; line-height: 1.6; color: var(--suave); }
 
@@ -178,18 +178,18 @@ button, input { font: inherit; }
       <main>
         <section class="tarjeta" id="tarjeta" aria-label="Carga de certificados">
           <div id="carga">
-            <div class="planilla">
-              <h2 class="planilla-titulo">Planilla para generar los QR</h2>
-              <ol class="planilla-pasos">
-                <li>Descarga la plantilla.</li>
-                <li>Llena una fila por certificado.</li>
-                <li>Guarda el archivo y cierra Excel.</li>
-                <li>Vuelve a esta pantalla y carga el archivo aquí.</li>
-              </ol>
-              <button type="button" id="plantilla" class="boton boton-secundario">Descargar plantilla</button>
-            </div>
-
             <div class="zona" id="zona">
+              <div class="planilla">
+                <h2 class="planilla-titulo">Planilla para generar los QR</h2>
+                <ol class="planilla-pasos">
+                  <li>Descarga la plantilla.</li>
+                  <li>Llena una fila por certificado.</li>
+                  <li>Guarda el archivo y cierra Excel.</li>
+                  <li>Vuelve a esta pantalla y carga el archivo aquí.</li>
+                </ol>
+                <button type="button" id="plantilla" class="boton boton-secundario">Descargar plantilla</button>
+              </div>
+
               <div class="zona-principal">
                 <span class="zona-icono" aria-hidden="true"><svg class="icono" viewBox="0 0 24 24"><path d="M12 16V5m0 0 4 4m-4-4L8 9"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
                 <p class="zona-titulo" id="zona-titulo">Arrastra la planilla .xlsx</p>
