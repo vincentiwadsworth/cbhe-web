@@ -180,7 +180,7 @@ button, input { font: inherit; }
           <div id="carga">
             <div class="zona" id="zona">
               <div class="planilla">
-                <h2 class="planilla-titulo">Planilla para generar los QR</h2>
+                <h2 class="planilla-titulo">Plantilla para generar los QR</h2>
                 <ol class="planilla-pasos">
                   <li>Descarga la plantilla.</li>
                   <li>Llena una fila por certificado.</li>
@@ -657,7 +657,7 @@ function descargarPlantilla() {
   const url = URL.createObjectURL(new Blob([binario], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const enlace = document.createElement("a");
   enlace.href = url;
-  enlace.download = "planilla-certificados.xlsx";
+  enlace.download = "plantilla-certificados.xlsx";
   document.body.append(enlace);
   enlace.click();
   enlace.remove();

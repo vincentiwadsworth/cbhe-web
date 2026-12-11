@@ -22,4 +22,8 @@ Sitio institucional de la Cámara Boliviana de Hidrocarburos y Energía. Este gl
 
 **Réplica de la verificación**: la web de verificación mostrada dentro del cargador con los datos de una **Demostración**. _Evitar_: simulación, mock, preview.
 
-**Fila de ejemplo**: la fila de la plantilla que muestra qué lleva cada hoja. La herramienta no la emite. _Evitar_: fila demo, fila de prueba.
+**Fila de ejemplo**: la fila de la **Plantilla** que muestra qué lleva cada hoja. La herramienta no la emite. _Evitar_: fila demo, fila de prueba.
+
+**Plantilla**: el archivo que la herramienta descarga, con las hojas, las columnas y una **Fila de ejemplo**. _Evitar_: planilla, formato.
+
+**Planilla**: el archivo que el operador llena y carga para emitir los QR. _Evitar_: plantilla, Excel.

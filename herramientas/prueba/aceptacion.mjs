@@ -273,7 +273,7 @@ try {
   const inicio = await textoPagina();
   const pasosDeLaPlanilla = ["Descarga la plantilla.", "Llena una fila por certificado.", "Guarda el archivo y cierra Excel.", "Vuelve a esta pantalla y carga el archivo aquí."];
   comprobar(pasosDeLaPlanilla.every((texto) => inicio.includes(texto)), "los cuatro pasos de la plantilla se leen en la pantalla");
-  comprobar(/planilla para generar los QR/i.test(inicio), "el bloque dice para qué sirve la plantilla");
+  comprobar(/plantilla para generar los QR/i.test(inicio), "el bloque dice para qué sirve la plantilla");
   comprobar(!/Soltá|Elegí|Columnas por hoja/i.test(inicio), "la pantalla no usa voseo ni el rótulo viejo");
   comprobar(await pagina.getByRole("button", { name: "Descargar plantilla" }).isVisible(), "la plantilla se descarga desde la zona");
   const botonInicial = await pagina.$eval("#escribir", (nodo) => ({ texto: nodo.textContent.trim(), deshabilitado: nodo.disabled }));
