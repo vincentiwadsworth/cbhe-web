@@ -1,26 +1,26 @@
 {
-  "updated": "2026-12-15T12:18:57.638253+00:00",
+  "updated": "2026-12-15T15:52:43.909069+00:00",
   "usd_bob": {
     "official": 11.87
   },
   "commodities": {
     "WTI": {
-      "price": 77.02,
+      "price": 76.19,
       "unit": "USD/barril",
       "label": "WTI Crudo"
     },
     "BRENT": {
-      "price": 82.62,
+      "price": 81.98,
       "unit": "USD/barril",
       "label": "Brent Crudo"
     },
     "HENRY_HUB": {
-      "price": 3.896,
+      "price": 3.946,
       "unit": "USD/MMBtu",
       "label": "Henry Hub"
     },
     "TTF": {
-      "price": 71.275,
+      "price": 71.5,
       "unit": "EUR/MWh",
       "label": "TTF Gas Europeo"
     }
