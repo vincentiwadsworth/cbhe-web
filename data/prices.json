@@ -1,16 +1,16 @@
 {
-  "updated": "2026-12-18T17:28:33.199333+00:00",
+  "updated": "2026-12-18T20:13:39.749268+00:00",
   "usd_bob": {
     "official": 11.75
   },
   "commodities": {
     "WTI": {
-      "price": 80.84,
+      "price": 80.71,
       "unit": "USD/barril",
       "label": "WTI Crudo"
     },
     "BRENT": {
-      "price": 87.85,
+      "price": 87.89,
       "unit": "USD/barril",
       "label": "Brent Crudo"
     },
