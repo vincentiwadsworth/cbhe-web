@@ -1,21 +1,21 @@
 {
-  "updated": "2026-12-22T18:52:29.515879+00:00",
+  "updated": "2026-12-22T21:09:52.087079+00:00",
   "usd_bob": {
     "official": 11.71
   },
   "commodities": {
     "WTI": {
-      "price": 84.12,
+      "price": 84.42,
       "unit": "USD/barril",
       "label": "WTI Crudo"
     },
     "BRENT": {
-      "price": 91.11,
+      "price": 91.34,
       "unit": "USD/barril",
       "label": "Brent Crudo"
     },
     "HENRY_HUB": {
-      "price": 3.586,
+      "price": 3.569,
       "unit": "USD/MMBtu",
       "label": "Henry Hub"
     },
